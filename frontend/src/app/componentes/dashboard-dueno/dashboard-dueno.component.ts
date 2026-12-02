@@ -4,18 +4,91 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CanchaService } from '../../services/cancha.service';
 import { ReservaService } from '../../services/reserva.service';
+import { DuenoEstadisticasService, EstadisticasDueno } from '../../services/dueno-estadisticas.service';
+import { ReportesDuenoService, TipoReporteDueno } from '../../services/reportes-dueno.service';
 import { AgendaCanchaComponent } from '../agenda-cancha/agenda-cancha.component';
+import { CalendarioDuenoComponent } from '../calendario-dueno/calendario-dueno.component';
+import { PromocionesDuenoComponent } from '../promociones-dueno/promociones-dueno.component';
 import { ReservaDetalleComponent } from '../reserva-detalle/reserva-detalle.component';
 import { catchError, map, of, switchMap } from 'rxjs';
 
 @Component({
     selector: 'app-dashboard-dueno',
-    imports: [CommonModule, FormsModule, RouterLink, AgendaCanchaComponent, ReservaDetalleComponent],
+    imports: [CommonModule, FormsModule, RouterLink, AgendaCanchaComponent, ReservaDetalleComponent, CalendarioDuenoComponent, PromocionesDuenoComponent],
     templateUrl: './dashboard-dueno.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './dashboard-dueno.component.css'
 })
 export class DashboardDuenoComponent implements OnInit {
+  // Etapa 11A: las estadísticas se calculan en el backend, solo sobre canchas propias.
+  estadisticas: EstadisticasDueno | null = null;
+  cargandoEstadisticas = false;
+  errorEstadisticas = '';
+  descargando11d: TipoReporteDueno | null = null;
+  errorReporte11d = '';
+  desdeEstadisticas = this.fechaLocal(new Date(Date.now() - 29 * 86400000));
+  hastaEstadisticas = this.fechaLocal(new Date());
+  canchaIdEstadisticas = '';
+  private fechaLocal(d: Date): string {
+    const n = (x: number) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}`;
+  }
+
+  cargarEstadisticas(): void {
+    if (!this.desdeEstadisticas || !this.hastaEstadisticas ||
+        this.desdeEstadisticas > this.hastaEstadisticas) {
+      this.errorEstadisticas = 'Revisá el rango de fechas.';
+      return;
+    }
+    const dias = Math.round((Date.parse(this.hastaEstadisticas) - Date.parse(this.desdeEstadisticas)) / 86400000) + 1;
+    if (dias > 93) {
+      this.errorEstadisticas = 'El rango máximo es de 93 días.';
+      return;
+    }
+    this.cargandoEstadisticas = true;
+    this.errorEstadisticas = '';
+    const id = this.canchaIdEstadisticas ? Number(this.canchaIdEstadisticas) : undefined;
+    this.estadisticasService.consultar(this.desdeEstadisticas, this.hastaEstadisticas, id).subscribe({
+      next: datos => { this.estadisticas = datos; this.cargandoEstadisticas = false; },
+      error: err => {
+        this.errorEstadisticas = err?.error?.message || 'No pudimos cargar las estadísticas.';
+        this.cargandoEstadisticas = false;
+        this.estadisticas = null;
+      }
+    });
+  }
+
+  descargarReporte11d(tipo: TipoReporteDueno): void {
+    if (this.descargando11d) return;
+    this.errorReporte11d = '';
+    if (!this.desdeEstadisticas || !this.hastaEstadisticas || this.desdeEstadisticas > this.hastaEstadisticas ||
+        Math.round((Date.parse(this.hastaEstadisticas) - Date.parse(this.desdeEstadisticas)) / 86400000) + 1 > 93) {
+      this.errorReporte11d = 'Elegí un período válido de hasta 93 días y aplicá los filtros.';
+      return;
+    }
+    this.descargando11d = tipo;
+    const id = this.canchaIdEstadisticas ? Number(this.canchaIdEstadisticas) : undefined;
+    this.reportesService.descargar(tipo, this.desdeEstadisticas, this.hastaEstadisticas, id).subscribe({
+      next: (archivo: Blob) => {
+        const enlace = document.createElement('a');
+        const temporal = URL.createObjectURL(archivo);
+        enlace.href = temporal;
+        enlace.download = `somos-futbol-${tipo}-${this.desdeEstadisticas}-${this.hastaEstadisticas}.csv`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(temporal), 1000);
+        this.descargando11d = null;
+      },
+      error: (err) => {
+        this.descargando11d = null;
+        this.errorReporte11d = err?.status === 403
+          ? 'No tenés permiso para descargar este reporte.'
+          : 'No se pudo descargar el reporte. Revisá la conexión y los filtros.';
+      }
+    });
+  }
+
   agendaCancha:any=null;
   reservaSeleccionada:number|null=null;
   editandoId:number|null=null;
@@ -54,11 +127,12 @@ export class DashboardDuenoComponent implements OnInit {
   errorReservas = '';
   errorFormulario = '';
 
-  constructor(private canchaService: CanchaService, private reservaService: ReservaService) {}
+  constructor(private canchaService: CanchaService, private reservaService: ReservaService, private estadisticasService: DuenoEstadisticasService, private reportesService: ReportesDuenoService) {}
 
   ngOnInit(): void {
     this.cargarCanchas();
     this.cargarReservas();
+    this.cargarEstadisticas();
     this.canchaService.listarCiudades().subscribe({next:(res: any) => this.ciudades = res,error:()=>this.errorFormulario='No se pudo cargar el listado de ciudades. Recargá la página.'});
   }
 
@@ -118,6 +192,7 @@ export class DashboardDuenoComponent implements OnInit {
           this.errorCanchas = 'La cancha se publicó, pero no pudimos subir la foto. Podés agregarla desde la tarjeta.';
         }
         this.cargarCanchas();
+        this.cargarEstadisticas();
       },
       error: (err) => {
         this.guardando = false;
@@ -181,6 +256,7 @@ export class DashboardDuenoComponent implements OnInit {
       next: () => {
         this.eliminandoId = null;
         this.cargarCanchas();
+        this.cargarEstadisticas();
       },
       error: () => {
         this.eliminandoId = null;
@@ -197,6 +273,7 @@ export class DashboardDuenoComponent implements OnInit {
       next: () => {
         this.procesandoReservaId = null;
         this.cargarReservas();
+        this.cargarEstadisticas();
       },
       error: (err) => {
         this.procesandoReservaId = null;
@@ -213,6 +290,7 @@ export class DashboardDuenoComponent implements OnInit {
       next: () => {
         this.procesandoReservaId = null;
         this.cargarReservas();
+        this.cargarEstadisticas();
       },
       error: (err) => {
         this.procesandoReservaId = null;

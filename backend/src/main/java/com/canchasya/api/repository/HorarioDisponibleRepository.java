@@ -9,5 +9,6 @@ public interface HorarioDisponibleRepository extends JpaRepository<HorarioDispon
     List<HorarioDisponible> findByCanchaIdAndDiaSemana(Long canchaId, Integer diaSemana);
     List<HorarioDisponible> findByCanchaIdOrderByDiaSemanaAscHoraInicioAsc(Long canchaId);
     void deleteByCanchaId(Long canchaId);
+    List<HorarioDisponible> findByCanchaIdIn(List<Long> canchaIds);
 }
 

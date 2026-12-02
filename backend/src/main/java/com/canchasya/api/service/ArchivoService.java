@@ -11,9 +11,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
@@ -63,17 +60,23 @@ public class ArchivoService {
 
         try {
             byte[] contenido = archivo.getBytes();
+            if (contenido.length > MAX_IMAGE_BYTES) {
+                throw new ApiException("La imagen no puede superar los 5 MB", HttpStatus.PAYLOAD_TOO_LARGE);
+            }
             String extension = detectarExtension(contenido);
-            validarDimensiones(contenido);
+            byte[] imagenLimpia = ImagenPrivacidad.limpiar(contenido, extension,
+                    MAX_IMAGE_DIMENSION, MAX_PIXELS, MAX_IMAGE_BYTES);
 
             String nombre = UUID.randomUUID() + extension;
             Path destino = root.resolve(carpeta).resolve(nombre).normalize();
             validarRuta(destino);
-            Files.write(destino, contenido, StandardOpenOption.CREATE_NEW);
+            Files.write(destino, imagenLimpia, StandardOpenOption.CREATE_NEW);
 
             return construirUrl(carpeta, nombre);
         } catch (ApiException ex) {
             throw ex;
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(ex.getMessage(), HttpStatus.UNPROCESSABLE_ENTITY);
         } catch (IOException ex) {
             throw new ApiException("No se pudo guardar la imagen", HttpStatus.INTERNAL_SERVER_ERROR);
         }
@@ -81,11 +84,15 @@ public class ArchivoService {
 
     public Resource cargar(String carpeta, String nombre) {
         validarCarpeta(carpeta);
-        if (!StringUtils.hasText(nombre) || nombre.contains("/") || nombre.contains("\\")) {
+        if (!nombreDeArchivoSeguro(nombre)) {
             throw new ApiException("Archivo inválido", HttpStatus.BAD_REQUEST);
         }
 
-        Path archivo = root.resolve(carpeta).resolve(nombre).normalize();
+        Path directorio = root.resolve(carpeta).normalize();
+        Path archivo = directorio.resolve(nombre).normalize();
+        if (!archivo.getParent().equals(directorio)) {
+            throw new ApiException("Ruta de archivo inválida", HttpStatus.BAD_REQUEST);
+        }
         validarRuta(archivo);
 
         try {
@@ -102,20 +109,46 @@ public class ArchivoService {
     public void eliminarSiEsLocal(String url) {
         if (!StringUtils.hasText(url)) return;
 
-        int indice = url.indexOf("/api/media/");
-        if (indice < 0) return;
+        // Solo se eliminan URLs locales generadas por esta aplicación.
+        // Las URLs absolutas se aceptan únicamente si corresponden a la base configurada.
+        final String prefijo = "/api/media/";
+        String ruta;
+        if (url.startsWith(prefijo)) {
+            ruta = url.substring(prefijo.length());
+        } else if (!publicBaseUrl.isEmpty() && url.startsWith(publicBaseUrl + prefijo)) {
+            ruta = url.substring((publicBaseUrl + prefijo).length());
+        } else {
+            return;
+        }
 
-        String ruta = url.substring(indice + "/api/media/".length());
-        String[] partes = ruta.split("/", 2);
-        if (partes.length != 2 || !CARPETAS_PERMITIDAS.contains(partes[0])) return;
+        // No admitir rutas anidadas, subidas de directorio, parámetros ni fragmentos.
+        String[] partes = ruta.split("/", -1);
+        if (partes.length != 2 || !CARPETAS_PERMITIDAS.contains(partes[0])
+                || !nombreDeArchivoSeguro(partes[1])) return;
 
-        Path archivo = root.resolve(partes[0]).resolve(partes[1]).normalize();
+        Path directorio = root.resolve(partes[0]).normalize();
+        Path archivo = directorio.resolve(partes[1]).normalize();
+        if (!archivo.getParent().equals(directorio)) return;
         validarRuta(archivo);
         try {
+            // No seguir enlaces simbólicos en el directorio permitido.
+            if (Files.isSymbolicLink(directorio)
+                    || !Files.isRegularFile(archivo, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
             Files.deleteIfExists(archivo);
-        } catch (IOException ignored) {
+        } catch (IOException | SecurityException ignored) {
             // La actualización principal no debe fallar si la limpieza del archivo anterior falla.
         }
+    }
+
+    private boolean nombreDeArchivoSeguro(String nombre) {
+        return StringUtils.hasText(nombre)
+                && !nombre.equals(".")
+                && !nombre.equals("..")
+                && !nombre.contains("/")
+                && !nombre.contains("\\")
+                && !nombre.contains("?")
+                && !nombre.contains("#")
+                && !nombre.contains(":");
     }
 
     private String detectarExtension(byte[] contenido) {
@@ -133,19 +166,6 @@ public class ArchivoService {
             return ".jpg";
         }
         throw new ApiException("Solo se permiten imágenes JPG o PNG", HttpStatus.UNPROCESSABLE_ENTITY);
-    }
-
-    private void validarDimensiones(byte[] contenido) throws IOException {
-        try(var stream=ImageIO.createImageInputStream(new ByteArrayInputStream(contenido))) {
-            var readers=ImageIO.getImageReaders(stream);
-            if(!readers.hasNext())throw new ApiException("El archivo no contiene una imagen válida",HttpStatus.UNPROCESSABLE_ENTITY);
-            var reader=readers.next();
-            try {reader.setInput(stream);int width=reader.getWidth(0),height=reader.getHeight(0);
-                if(width>MAX_IMAGE_DIMENSION||height>MAX_IMAGE_DIMENSION||(long)width*height>MAX_PIXELS)
-                    throw new ApiException("La imagen es demasiado grande; reducí su resolución",HttpStatus.UNPROCESSABLE_ENTITY);
-                if(reader.read(0)==null)throw new ApiException("La imagen no es válida",HttpStatus.UNPROCESSABLE_ENTITY);
-            } finally {reader.dispose();}
-        }
     }
 
     private String construirUrl(String carpeta, String nombre) {

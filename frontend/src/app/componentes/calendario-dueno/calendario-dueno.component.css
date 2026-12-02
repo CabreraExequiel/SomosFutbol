@@ -1,0 +1,56 @@
+.calendario-11b{display:block;padding:1.5rem;margin:1.5rem 0;border-radius:1rem}.calendario-cabecera{display:flex;justify-content:space-between;gap:1rem;align-items:start;flex-wrap:wrap}.calendario-cabecera h2{margin:.3rem 0}.calendario-cabecera p{margin:.25rem 0 1rem;color:var(--text-muted,#68748a)}.calendario-controles{display:flex;gap:.8rem;flex-wrap:wrap;align-items:end;margin:1rem 0}.calendario-controles label{display:grid;gap:.3rem;font-weight:600;font-size:.9rem}.calendario-controles select,.calendario-controles input{padding:.55rem;border-radius:.5rem;border:1px solid #bfc9d6;max-width:100%;background:var(--card-bg,#fff);color:inherit}.vista-botones,.fecha-botones{display:flex;gap:.25rem}.vista-botones button{padding:.55rem .85rem;border:1px solid #c7d0dd;border-radius:.55rem;background:transparent;color:inherit;cursor:pointer}.vista-botones button.activa{background:#123467;color:#fff}.calendario-leyenda{display:flex;flex-wrap:wrap;gap:.8rem;font-size:.83rem;margin:.75rem 0}.calendario-leyenda span{display:inline-flex;align-items:center;gap:.3rem}.punto{display:inline-block;width:.75rem;height:.75rem;border-radius:50%;background:#cbd5e1}.punto.libre{background:#16a34a}.punto.pendiente{background:#d99b06}.punto.confirmada{background:#2563eb}.punto.bloqueado{background:#c2410c}.punto.ocupado{background:#64748b}.calendario-dias{display:grid;grid-template-columns:repeat(7,minmax(140px,1fr));gap:.6rem;overflow-x:auto;padding-bottom:.8rem}.calendario-dias.vista-dia{grid-template-columns:minmax(250px,1fr)}.dia-columna{padding:.7rem;background:var(--card-bg,#fff);border:1px solid #dae0e9;border-radius:.8rem;min-width:140px}.dia-columna.es-hoy{border-color:#2563eb}.dia-columna h3{font-size:.95rem;margin:0 0 .65rem;text-transform:capitalize}.dia-columna h3 small{display:block;font-weight:400;font-size:.74rem;color:#6b7280}.turno{display:flex;flex-direction:column;text-align:left;gap:.15rem;width:100%;padding:.42rem .5rem;margin-bottom:.35rem;border-radius:.45rem;border:1px solid transparent;font:inherit;font-size:.8rem;color:inherit}.turno strong{font-size:.79rem}.turno span{font-size:.72rem}.turno.libre{background:#dcfce7;border-color:#bbf7d0;color:#14532d}.turno.pendiente{background:#fff4ce;border-color:#f4da7a;color:#713f12}.turno.confirmada{background:#dbeafe;border-color:#bfdbfe;color:#1e40af}.turno.bloqueado{background:#ffedd5;border-color:#fed7aa;color:#9a3412}.turno.ocupado{background:#e2e8f0;border-color:#cbd5e1;color:#334155}.turno.no-disponible{background:#f1f5f9;color:#475569}.turno:is(button){cursor:pointer}.turno:is(button):hover,.reserva-dia:hover{outline:2px solid #4674cf}.calendario-aviso{font-size:.8rem;line-height:1.45;color:#64748b}.reservas-dia{border-top:1px solid #dae0e9;margin-top:.75rem;padding-top:.55rem}.reservas-dia h4{font-size:.83rem;margin:.2rem 0}.reserva-dia{display:grid;gap:.1rem;width:100%;margin:.2rem 0;padding:.4rem;background:transparent;border:1px solid #d8dee6;border-radius:.4rem;text-align:left;color:inherit;font:inherit;cursor:pointer}.reserva-dia span{font-size:.78rem;font-weight:600}.reserva-dia small{font-size:.7rem;color:#64748b}.calendario-nota{font-size:.82rem;color:#64748b;line-height:1.5}@media(max-width:850px){.calendario-11b{padding:1rem}.calendario-dias{grid-template-columns:repeat(7,minmax(170px,1fr))}.calendario-controles{align-items:stretch}.calendario-cabecera{flex-direction:column}}
+
+/* 11B ajuste visual: el resumen de reservas usa la misma paleta que los turnos. */
+.reserva-dia.confirmada {
+  background: #dbeafe;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+.reserva-dia.confirmada small { color: #1e40af; }
+
+.reserva-dia.pendiente {
+  background: #fff4ce;
+  border-color: #f4da7a;
+  color: #713f12;
+}
+.reserva-dia.pendiente small { color: #713f12; }
+
+/* Canceladas, rechazadas u otros estados no vigentes: gris neutro. */
+.reserva-dia.inactiva {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+.reserva-dia.inactiva small { color: #475569; }
+
+.reserva-dia:focus-visible {
+  outline: 3px solid #4674cf;
+  outline-offset: 2px;
+}
+
+/* 11E — navegación de calendario en pantallas pequeñas y accesibilidad táctil. */
+.calendario-ayuda-movil { display:none; margin:.5rem 0; color:#475569; font-size:.85rem; line-height:1.45; }
+.calendario-dias { max-width:100%; scroll-padding-inline:1rem; overscroll-behavior-inline:contain; }
+.calendario-controles :is(button,select,input),
+.calendario-cabecera button { min-height:44px; }
+.calendario-dias .dia-columna { min-width:0; }
+@media (max-width: 850px) {
+  .calendario-11b { max-width:100%; margin:1rem 0; padding:1rem; }
+  .calendario-ayuda-movil { display:block; }
+  .calendario-controles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+  .calendario-controles label, .calendario-controles > button { min-width:0; }
+  .calendario-controles select, .calendario-controles input { width:100%; }
+  .calendario-controles > button { grid-column:1/-1; }
+  .vista-botones, .fecha-botones { align-items:stretch; }
+  .vista-botones button, .fecha-botones button { flex:1; }
+  .calendario-dias:not(.vista-dia) { display:flex; overflow-x:auto; scroll-snap-type:x proximity; }
+  .calendario-dias:not(.vista-dia) .dia-columna { flex:0 0 min(78vw,300px); scroll-snap-align:start; }
+  .calendario-dias.vista-dia { display:grid; grid-template-columns:minmax(0,1fr); overflow:visible; }
+  .calendario-dias.vista-dia .dia-columna { width:100%; }
+}
+@media (max-width: 480px) {
+  .calendario-controles { grid-template-columns:minmax(0,1fr); }
+  .calendario-cabecera button { width:100%; }
+  .calendario-dias:not(.vista-dia) .dia-columna { flex-basis:min(83vw,290px); }
+  .calendario-leyenda { row-gap:.5rem; }
+}

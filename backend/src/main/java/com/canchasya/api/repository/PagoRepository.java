@@ -59,4 +59,10 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
 
     @Query(value = "SELECT p.* FROM pagos p WHERE p.reserva_id = :reservaId FOR UPDATE", nativeQuery = true)
     Optional<Pago> findByReservaIdForUpdate(@Param("reservaId") Long reservaId);
+
+    /** 11A: solo pagos aprobados vinculados a las canchas del propietario. */
+    @Query("select p from Pago p join fetch p.reserva r join fetch r.cancha c where c.dueno.id = :duenoId and r.fecha between :desde and :hasta and p.estado = com.canchasya.api.model.EstadoPago.APROBADO")
+    List<Pago> buscarPagosAcreditadosDueno(@Param("duenoId") Long duenoId,
+                                           @Param("desde") java.time.LocalDate desde,
+                                           @Param("hasta") java.time.LocalDate hasta);
 }

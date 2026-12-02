@@ -45,10 +45,9 @@ public class UserService {
     @Transactional
     public UserResponse actualizarAvatar(MultipartFile archivo, User user) {
         String anterior = user.getAvatar();
-        String url = archivoService.guardarImagen(archivo, "avatars");
+        String url = ImagenesTransaccionales.guardarReemplazo(archivoService, archivo, "avatars", anterior);
         user.setAvatar(url);
         userRepository.save(user);
-        archivoService.eliminarSiEsLocal(anterior);
         return UserResponse.fromEntity(user);
     }
 }

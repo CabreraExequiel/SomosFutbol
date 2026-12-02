@@ -42,9 +42,26 @@ public class ReservaService {
     private final Clock clock;
     private final MercadoPagoCuentaService cuentasMp;
     private final BitacoraService bitacora;
+    private final PromocionCanchaService promociones;
 
     @Value("${app.payments.enabled:false}")
     private boolean paymentsEnabled;
+
+    // Solo perfil mp-test: plazo ampliado para probar Checkout Pro sin alterar produccion.
+    @Value("${app.reservas.mp-test-minutos-pago:15}")
+    private int mpTestMinutosPago;
+
+    @Value("${app.mercadopago.test-mode:false}")
+    private boolean mercadoPagoTestMode;
+
+    @Value("${spring.profiles.active:}")
+    private String perfilesActivos;
+
+    private boolean entornoMpTest() {
+        return mercadoPagoTestMode && perfilesActivos != null &&
+                java.util.Arrays.stream(perfilesActivos.split(","))
+                        .map(String::trim).anyMatch("mp-test"::equals);
+    }
 
     public List<ReservaResponse> misReservas(User user) {
         return responder(reservaRepository.findByUserIdOrderByFechaDesc(user.getId()));
@@ -110,7 +127,10 @@ public class ReservaService {
             throw new ApiException("Ese horario ya está reservado", HttpStatus.CONFLICT);
         }
 
-        BigDecimal monto = calcularMonto(cancha.getPrecioHora(), request.getHoraInicio(), request.getHoraFin());
+        // 11C: aplicar descuento si todo el turno esta dentro de una promocion activa.
+        // El precio se calcula en el backend, no se toma del cliente.
+        BigDecimal monto = promociones.cotizar(cancha.getId(), request.getFecha(),
+                request.getHoraInicio(), request.getHoraFin()).precioFinal();
 
         Reserva reserva = new Reserva();
         reserva.setUser(user);
@@ -122,7 +142,12 @@ public class ReservaService {
         reserva.setEstado(EstadoReserva.PENDIENTE);
         reserva.setPagoRequerido(paymentsEnabled);
         reserva.setCreatedAt(clock.instant());
-        var limite=clock.instant().plus(java.time.Duration.ofMinutes(paymentsEnabled?15:1440));
+        int minutosParaPagar = paymentsEnabled ? 15 : 1440;
+        if (paymentsEnabled && entornoMpTest()) {
+            // Limite estricto: entre 15 y 60 minutos en pruebas, nunca en produccion.
+            minutosParaPagar = Math.max(15, Math.min(60, mpTestMinutosPago));
+        }
+        var limite=clock.instant().plus(java.time.Duration.ofMinutes(minutosParaPagar));
         var inicio=LocalDateTime.of(request.getFecha(),request.getHoraInicio()).atZone(clock.getZone()).toInstant();
         reserva.setExpiresAt(limite.isBefore(inicio)?limite:inicio);
 
@@ -224,12 +249,29 @@ public class ReservaService {
         return respuesta(reserva);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReservaResponse confirmar(Long id, User user) {
-        Reserva referencia=obtener(id);validarAcceso(referencia,user);
-        canchaRepository.findByIdForUpdate(referencia.getCancha().getId()).orElseThrow(() -> new ApiException("Cancha no encontrada",HttpStatus.NOT_FOUND));
+
+        // 12C4D4-R1: evitar cargar una reserva antes del bloqueo.
+        Long canchaId = reservaRepository.findCanchaIdByReservaId(id)
+                .orElseThrow(() -> new ApiException(
+                        "Reserva no encontrada", HttpStatus.NOT_FOUND));
+
+        // Orden de bloqueos: cancha -> reserva -> pago.
+        canchaRepository.findByIdForUpdate(canchaId)
+                .orElseThrow(() -> new ApiException(
+                        "Cancha no encontrada", HttpStatus.NOT_FOUND));
+
         Reserva reserva = reservaRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ApiException("Reserva no encontrada", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException(
+                        "Reserva no encontrada", HttpStatus.NOT_FOUND));
+
+        if (!reserva.getCancha().getId().equals(canchaId)) {
+            throw new ApiException(
+                    "Cambio la cancha de la reserva", HttpStatus.CONFLICT);
+        }
+
+        validarAcceso(reserva, user);
         boolean esDueno = reserva.getCancha().getDueno().getId().equals(user.getId());
         if (!esDueno && user.getRole() != Role.ADMINISTRADOR) {
             throw new ApiException("Solo el propietario puede confirmar esta reserva", HttpStatus.FORBIDDEN);

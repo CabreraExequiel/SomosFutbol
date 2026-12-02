@@ -9,6 +9,10 @@
 .sf-admin-section h2 { margin:.3rem 0 0; font-size:1.3rem; }
 .sf-admin-section-title small, .sf-admin-note { color:var(--text-muted,#64748b); }
 .sf-admin-table-wrapper { overflow-x:auto; }
+/* Etapa 08D5: contracargos y reembolsos en el panel administrativo (solo lectura). */
+.sf-admin-financial-note-08d5{padding:12px 14px;background:#f8fafc;border-left:3px solid #64748b;border-radius:8px;font-size:.87rem;line-height:1.5}
+.sf-admin-financial-alert-08d5{display:block;color:#9a3412;font-size:.82rem;line-height:1.5;font-weight:650}
+.sf-admin-financial-success-08d5{display:block;color:#166534;font-size:.82rem;line-height:1.5;font-weight:650}
 .sf-admin-table { width:100%; border-collapse:collapse; text-align:left; }
 .sf-admin-table th, .sf-admin-table td { padding:.9rem .6rem; border-bottom:1px solid #dbe5df; }
 .sf-admin-table th { font-size:.85rem; color:#526459; }

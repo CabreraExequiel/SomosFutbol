@@ -49,7 +49,8 @@ class ReservaServiceTransferenciaTest {
                 mock(DisponibilidadService.class),
                 java.time.Clock.system(com.canchasya.api.config.TimeConfig.ZONA),
                 mock(MercadoPagoCuentaService.class),
-                mock(BitacoraService.class));
+                mock(BitacoraService.class),
+                mock(PromocionCanchaService.class));
         ReflectionTestUtils.setField(service, "paymentsEnabled", false);
 
         jugador = usuario(1L, "Jugador", Role.USUARIO);

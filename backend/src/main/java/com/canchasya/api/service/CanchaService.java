@@ -146,10 +146,9 @@ public class CanchaService {
         Cancha cancha = complejoGuard.bloquearCanchaDeDueno(id, dueno);
 
         String anterior = cancha.getImagen();
-        String url = archivoService.guardarImagen(archivo, "canchas");
+        String url = ImagenesTransaccionales.guardarReemplazo(archivoService, archivo, "canchas", anterior);
         cancha.setImagen(url);
         canchaRepository.save(cancha);
-        archivoService.eliminarSiEsLocal(anterior);
         return CanchaResponse.fromEntity(cancha);
     }
 
@@ -160,7 +159,7 @@ public class CanchaService {
         return horarios.stream().map(HorarioResponse::fromEntity).toList();
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public HorarioResponse agregarHorario(Long canchaId, HorarioRequest request, User dueno) {
         Cancha cancha = complejoGuard.bloquearCanchaDeDueno(canchaId, dueno);
         DisponibilidadService.validarRango(request.getHoraInicio(),request.getHoraFin());

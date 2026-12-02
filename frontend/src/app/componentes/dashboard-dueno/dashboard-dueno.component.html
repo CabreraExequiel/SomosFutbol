@@ -42,6 +42,110 @@
     </article>
   </div>
 
+  <!-- Etapa 11A: estadísticas calculadas exclusivamente en el backend para el dueño autenticado. -->
+  <section class="surface-card panel-estadisticas-11a" aria-labelledby="titulo-estadisticas-11a">
+    <div class="seccion-cabecera">
+      <div>
+        <span class="page-eyebrow">Etapa 11A</span>
+        <h2 id="titulo-estadisticas-11a">Rendimiento de tu complejo</h2>
+        <p>Reservas, cobros acreditados y ocupación estimada por cancha.</p>
+      </div>
+    </div>
+    <form class="filtros-estadisticas-11a" (ngSubmit)="cargarEstadisticas()">
+      <label>Desde
+        <input type="date" name="statsDesde" [(ngModel)]="desdeEstadisticas" required />
+      </label>
+      <label>Hasta
+        <input type="date" name="statsHasta" [(ngModel)]="hastaEstadisticas" required />
+      </label>
+      <label>Cancha
+        <select name="statsCancha" [(ngModel)]="canchaIdEstadisticas">
+          <option value="">Todas mis canchas</option>
+          @for (c of canchas; track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+      <button class="primary-button" type="submit" [disabled]="cargandoEstadisticas">
+        {{ cargandoEstadisticas ? 'Consultando...' : 'Aplicar filtros' }}
+      </button>
+    </form>
+    @if (errorEstadisticas) {
+      <p class="app-alert error" role="alert">{{ errorEstadisticas }}</p>
+    }
+    @if (cargandoEstadisticas) {
+      <p role="status">Cargando estadísticas...</p>
+    }
+    @if (estadisticas && !cargandoEstadisticas) {
+      <div class="indicadores-11a">
+        <article><small>Reservas recibidas</small><strong>{{ estadisticas.reservasTotales }}</strong></article>
+        <article><small>Confirmadas</small><strong>{{ estadisticas.reservasConfirmadas }}</strong></article>
+        <article><small>Pendientes</small><strong>{{ estadisticas.reservasPendientes }}</strong></article>
+        <article><small>Canceladas</small><strong>{{ estadisticas.reservasCanceladas }}</strong></article>
+        <article><small>Valor de reservas confirmadas</small>
+          <strong>{{ estadisticas.montoReservasConfirmadas | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</strong></article>
+        <article><small>Pagos acreditados registrados</small>
+          <strong>{{ estadisticas.cobrosAcreditados | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</strong></article>
+      </div>
+      <div class="ocupacion-global-11a">
+        <div class="titulo-ocupacion-11a">
+          <strong>Ocupación estimada</strong>
+          <strong>{{ estadisticas.ocupacionEstimadaPct | number:'1.0-1':'es-AR' }}%</strong>
+        </div>
+        <div class="barra-ocupacion-11a"><div [style.width.%]="estadisticas.ocupacionEstimadaPct"></div></div>
+        <small>
+          {{ estadisticas.horasConfirmadas }} horas confirmadas / {{ estadisticas.horasConfiguradas }} horas configuradas.
+          Estimación: no descuenta bloqueos ni cambios históricos de horarios.
+        </small>
+      </div>
+      <div class="tabla-estadisticas-scroll-11a" role="region" tabindex="0" aria-label="Estadísticas por cancha; desplazá horizontalmente para ver todas las columnas">
+        <table class="tabla-estadisticas-11a">
+          <thead><tr><th scope="col">Cancha</th><th scope="col">Confirmadas</th><th scope="col">Reservas</th><th scope="col">Ocupación estimada</th><th scope="col">Cobrado acreditado</th></tr></thead>
+          <tbody>
+            @for (c of estadisticas.canchas; track c.canchaId) {
+              <tr>
+                <th scope="row">{{ c.canchaNombre }}</th>
+                <td>{{ c.reservasConfirmadas }}</td>
+                <td>{{ c.reservasTotales }}</td>
+                <td>{{ c.horasConfiguradas > 0 ? (c.ocupacionEstimadaPct | number:'1.0-1':'es-AR') + '%' : 'Sin horarios' }}</td>
+                <td>{{ c.cobrosAcreditados | currency:'ARS':'symbol':'1.0-0':'es-AR' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">Todavía no tenés canchas para mostrar estadísticas.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="nota-estadisticas-11a">El valor de reservas confirmadas no equivale a dinero cobrado. Los pagos pendientes, rechazados o reembolsados no se cuentan como acreditados.</p>
+      <div class="descargas-11d" aria-labelledby="titulo-descargas-11d">
+        <div>
+          <span class="page-eyebrow">Etapa 11D</span>
+          <h3 id="titulo-descargas-11d">Descargar reportes CSV</h3>
+          <p>Se usan los filtros de fecha y cancha que seleccionaste arriba (máximo 93 días).</p>
+        </div>
+        <div class="botones-descarga-11d">
+          <button type="button" class="secondary-button" [disabled]="descargando11d !== null || cargandoEstadisticas"
+            (click)="descargarReporte11d('reservas')">{{ descargando11d === 'reservas' ? 'Preparando...' : 'CSV de reservas' }}</button>
+          <button type="button" class="secondary-button" [disabled]="descargando11d !== null || cargandoEstadisticas"
+            (click)="descargarReporte11d('economico')">{{ descargando11d === 'economico' ? 'Preparando...' : 'CSV económico' }}</button>
+          <button type="button" class="secondary-button" [disabled]="descargando11d !== null || cargandoEstadisticas"
+            (click)="descargarReporte11d('ocupacion')">{{ descargando11d === 'ocupacion' ? 'Preparando...' : 'CSV de ocupación' }}</button>
+        </div>
+        @if (errorReporte11d) { <p class="app-alert error" role="alert">{{ errorReporte11d }}</p> }
+        <small>Los importes cobrados son solo pagos aprobados registrados. La ocupación es estimada y no descuenta bloqueos ni cambios históricos de horarios.</small>
+      </div>
+    }
+  </section>
+
+  <app-promociones-dueno [canchas]="canchas"></app-promociones-dueno>
+
+  <app-calendario-dueno
+    [canchas]="canchas"
+    [reservas]="reservas"
+    (abrirDetalle)="reservaSeleccionada=$event"
+    (abrirAgenda)="agendaCancha=$event">
+  </app-calendario-dueno>
+
   @if (mostrarFormulario) {
   <form class="surface-card form-cancha" (ngSubmit)="formCancha.valid && crearCancha()" #formCancha="ngForm">
     <div class="form-cabecera">

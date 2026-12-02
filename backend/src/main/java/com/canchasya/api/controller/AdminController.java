@@ -70,7 +70,7 @@ public class AdminController {
         ));
     }
 
-    /** Listado seguro: nunca serializar entidades User ni datos de autenticación. */
+    /** Listado seguro: nunca serializar entidades User ni datos de autenticaciónpowershell -NoProfile -ExecutionPolicy Bypass -File .\VERIFICAR_08D8_OAUTH_SEPARADO_LOCAL.ps1. */
     @GetMapping("/usuarios")
     public ResponseEntity<PaginaUsuarios> usuarios(
             @RequestParam(defaultValue = "") String buscar,

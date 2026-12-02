@@ -1,0 +1,53 @@
+<section class="surface-card promos-11c" aria-labelledby="promos-titulo">
+  <div class="promos-cabecera">
+    <div>
+      <span class="page-eyebrow">Etapa 11C</span>
+      <h2 id="promos-titulo">Promociones para horarios libres</h2>
+      <p>Creá descuentos para reservas nuevas, por cancha, fecha y franja horaria.</p>
+    </div>
+    <button type="button" class="secondary-button" (click)="actualizar()" [disabled]="cargando">Actualizar</button>
+  </div>
+  <p class="promos-aclaracion">El descuento se aplica únicamente cuando <strong>todo el turno reservado</strong> está dentro del horario de la promoción. No se acumulan promociones ni modifica reservas anteriores.</p>
+  @if(error){<p class="app-alert error" role="alert">{{error}}</p>}
+  @if(exito){<p class="app-alert success" role="status">{{exito}}</p>}
+  <form class="promos-form" (ngSubmit)="crear()">
+    <label>Cancha
+      <select name="promoCancha" [(ngModel)]="form.canchaId" required>
+        @for(c of canchas;track c.id){<option [value]="c.id">{{c.nombre}}</option>}
+      </select>
+    </label>
+    <label>Nombre
+      <input name="promoTitulo" [(ngModel)]="form.titulo" maxlength="80" required />
+    </label>
+    <label>Descuento (%)
+      <input type="number" name="promoPct" [(ngModel)]="form.descuentoPct" min="5" max="50" required />
+    </label>
+    <label>Desde
+      <input type="date" name="promoDesde" [(ngModel)]="form.fechaDesde" required />
+    </label>
+    <label>Hasta
+      <input type="date" name="promoHasta" [(ngModel)]="form.fechaHasta" required />
+    </label>
+    <label>Hora de inicio
+      <input type="time" name="promoInicio" [(ngModel)]="form.horaInicio" step="1800" required />
+    </label>
+    <label>Hora de fin
+      <input type="time" name="promoFin" [(ngModel)]="form.horaFin" step="1800" required />
+    </label>
+    <button type="submit" class="primary-button" [disabled]="guardando || !canchas.length">{{guardando ? 'Guardando...' : 'Crear promoción'}}</button>
+  </form>
+  <h3>Mis promociones</h3>
+  @if(cargando){<p role="status">Cargando promociones…</p>}
+  @else {
+    <div class="promos-lista">
+      @for(p of promociones;track p.id){
+        <article class="promos-tarjeta">
+          <div><strong>{{p.titulo}}</strong><p>{{p.canchaNombre}} · {{p.fechaDesde}} al {{p.fechaHasta}} · {{p.horaInicio | slice:0:5}}–{{p.horaFin | slice:0:5}}</p></div>
+          <strong class="promos-pct">-{{p.descuentoPct}}%</strong>
+          <span [class.promos-inactiva]="!p.activa">{{p.activa?'Activa':'Inactiva'}}</span>
+          @if(p.activa){<button type="button" class="secondary-button" [disabled]="desactivandoId!==null" (click)="desactivar(p)">Desactivar</button>}
+        </article>
+      } @empty {<p>Todavía no configuraste promociones.</p>}
+    </div>
+  }
+</section>

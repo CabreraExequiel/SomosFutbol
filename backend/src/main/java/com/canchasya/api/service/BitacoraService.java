@@ -4,12 +4,15 @@ import com.canchasya.api.model.BitacoraEvento;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -18,10 +21,39 @@ import java.util.UUID;
 @Slf4j
 public class BitacoraService {
     private final BitacoraWriter writer;
+    private final Environment springEnvironment;
 
-    // Establecer APP_ENVIRONMENT=production en Render y APP_ENVIRONMENT=local en desarrollo.
-    @Value("${APP_ENVIRONMENT:local}")
+    // Configurar APP_ENVIRONMENT=production en Render. mp-test se detecta como test si falta la variable.
+    @Value("${APP_ENVIRONMENT:}")
     private String ambiente;
+    private String ambienteEfectivo;
+
+    @PostConstruct
+    void validarAmbiente() {
+        String elegido = ambiente == null ? "" : ambiente.trim().toLowerCase(Locale.ROOT);
+        if (!elegido.isEmpty() && !elegido.equals("local") && !elegido.equals("test")
+                && !elegido.equals("production")) {
+            throw new IllegalStateException("APP_ENVIRONMENT debe ser local, test o production");
+        }
+        boolean perfilTest = Arrays.stream(springEnvironment.getActiveProfiles())
+                .anyMatch(p -> p.equalsIgnoreCase("test") || p.equalsIgnoreCase("mp-test"));
+        boolean perfilProduccion = Arrays.stream(springEnvironment.getActiveProfiles())
+                .anyMatch(p -> p.equalsIgnoreCase("prod") || p.equalsIgnoreCase("production"));
+        if (perfilTest && perfilProduccion) {
+            throw new IllegalStateException("Perfiles TEST y PRODUCCION incompatibles");
+        }
+        String detectado = perfilTest ? "test" : perfilProduccion ? "production" : "local";
+        ambienteEfectivo = elegido.isEmpty() ? detectado : elegido;
+        if ((perfilTest && !ambienteEfectivo.equals("test"))
+                || (perfilProduccion && !ambienteEfectivo.equals("production"))) {
+            throw new IllegalStateException("APP_ENVIRONMENT incompatible con el perfil de Spring Boot");
+        }
+        boolean enRender = springEnvironment.containsProperty("RENDER_SERVICE_ID")
+                || "true".equalsIgnoreCase(springEnvironment.getProperty("RENDER"));
+        if (enRender && (!"production".equals(elegido))) {
+            throw new IllegalStateException("En Render se debe definir APP_ENVIRONMENT=production");
+        }
+    }
 
     /** Errores inesperados: guardar únicamente categoría, ruta sin query y código de referencia. */
     public String errorServidor(Exception exception, String ruta) {
@@ -181,7 +213,7 @@ public class BitacoraService {
         e.setOrigen(origen);
         e.setTipo(tipo);
         e.setDescripcion(descripcion);
-        e.setAmbiente(ambiente != null && ambiente.equalsIgnoreCase("production") ? "production" : "local");
+        e.setAmbiente(ambienteEfectivo);
         return e;
     }
 

@@ -63,7 +63,7 @@ export interface TramoErroresBitacora {
 }
 export interface EstadisticasBitacora {
   dias: number;
-  ambiente: 'local' | 'production' | 'todos';
+  ambiente: 'local' | 'test' | 'production' | 'todos';
   zonaHoraria: string;
   totalEventos: number;
   totalErrores: number;

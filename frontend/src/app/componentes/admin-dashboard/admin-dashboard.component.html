@@ -373,6 +373,11 @@
               <dl>
                 <dt>ID de pago local</dt><dd>{{ pago.id }}</dd>
                 <dt>Estado del pago</dt><dd><strong>{{ pago.estado }}</strong></dd>
+                @if (pago.estado === 'CONTRACARGO') {
+                  <dt>Alerta financiera</dt><dd class="sf-admin-financial-alert-08d5">Pago impugnado. No equivale a dinero devuelto; revisar el caso con Mercado Pago.</dd>
+                } @else if (pago.estado === 'REEMBOLSADO') {
+                  <dt>Reembolso</dt><dd class="sf-admin-financial-success-08d5">Devolución registrada en el sistema; verificar la acreditación externamente.</dd>
+                }
                 <dt>Importe del pago</dt><dd>{{ pago.monto | currency:'ARS':'symbol':'1.0-2' }}</dd>
                 <dt>Método</dt><dd>{{ pago.metodo || 'No registrado' }}</dd>
                 <dt>Fecha de pago</dt><dd>{{ pago.fechaPago ? (pago.fechaPago | date:'dd/MM/yyyy HH:mm') : 'No registrada' }}</dd>
@@ -402,6 +407,7 @@
         <small>Solo lectura · Estados registrados en MySQL</small>
       </div>
       <p class="sf-admin-note">Este listado no consulta a Mercado Pago en tiempo real. Una reserva confirmada no implica un pago aprobado.</p>
+      <p class="sf-admin-financial-note-08d5">Reembolsado: devolución registrada. Contracargo: pago impugnado; no equivale a un reembolso confirmado. Ambos estados requieren verificar los movimientos en Mercado Pago antes de cerrar una conciliación.</p>
       <form class="sf-admin-user-filters" (submit)="$event.preventDefault(); buscarPagos()">
         <label>Jugador, correo, cancha, complejo o referencia MP
           <input type="search" name="buscarPagos" [value]="busquedaPagos"
@@ -416,6 +422,7 @@
             <option value="APROBADO">Aprobado</option>
             <option value="RECHAZADO">Rechazado</option>
             <option value="REEMBOLSADO">Reembolsado</option>
+            <option value="CONTRACARGO">Contracargo (en disputa)</option>
           </select>
         </label>
         <button type="submit" class="secondary-button">Buscar</button>
@@ -442,7 +449,10 @@
                   <td>{{ pago.usuario }}<br><small>{{ pago.correo }}</small></td>
                   <td>{{ pago.cancha }}<br><small>{{ pago.complejo }}</small></td>
                   <td>{{ pago.monto | currency:'ARS':'symbol':'1.0-2' }}</td>
-                  <td><strong>{{ pago.estado }}</strong><br><small>Reserva: {{ pago.estadoReserva }}</small></td>
+                  <td><strong>{{ pago.estado }}</strong><br><small>Reserva: {{ pago.estadoReserva }}</small>
+                    @if (pago.estado === 'CONTRACARGO') {<small class="sf-admin-financial-alert-08d5">En disputa, no reembolsado</small>}
+                    @else if (pago.estado === 'REEMBOLSADO') {<small class="sf-admin-financial-success-08d5">Devolución registrada</small>}
+                  </td>
                   <td>{{ pago.metodo || 'No registrado' }}<br><small>{{ pago.fechaPago ? (pago.fechaPago | date:'dd/MM/yyyy HH:mm') : 'Fecha no registrada' }}</small></td>
                   <td><a href="#admin-reservas" (click)="verDetalleReserva(pago.reservaId)">Ver reserva #{{ pago.reservaId }}</a></td>
                 </tr>
