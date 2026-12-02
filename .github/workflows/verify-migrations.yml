@@ -1,0 +1,99 @@
+name: Verificar migraciones SQL
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  migrations-mysql84:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: sf_migraciones_test
+          MYSQL_ROOT_PASSWORD: local-ci-migrations-only
+        ports:
+          - "3306:3306"
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -plocal-ci-migrations-only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Probar V20 y V21 en MySQL 8.4
+        env:
+          MYSQL_PWD: local-ci-migrations-only
+        run: |
+          set -euo pipefail
+
+          db=(mysql -h 127.0.0.1 -P 3306 -u root sf_migraciones_test)
+
+          "${db[@]}" <<'SQL'
+          CREATE TABLE canchas (
+              id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY
+          ) ENGINE=InnoDB;
+
+          CREATE TABLE pagos (
+              id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              estado ENUM(
+                  'APROBADO',
+                  'PENDIENTE',
+                  'RECHAZADO',
+                  'REEMBOLSADO'
+              ) NOT NULL
+          ) ENGINE=InnoDB;
+
+          INSERT INTO canchas (id) VALUES (1);
+
+          INSERT INTO pagos (estado) VALUES
+              ('APROBADO'),
+              ('PENDIENTE'),
+              ('RECHAZADO'),
+              ('REEMBOLSADO');
+          SQL
+
+          "${db[@]}" < backend/src/main/resources/db/migration/V20__promociones_cancha_11c.sql
+
+          "${db[@]}" < backend/src/main/resources/db/migration/V21__estado_pago_contracargo_08d4.sql
+
+          "${db[@]}" <<'SQL'
+          INSERT INTO promociones_cancha (
+              cancha_id, titulo, descuento_pct,
+              fecha_desde, fecha_hasta,
+              hora_inicio, hora_fin
+          ) VALUES (
+              1, 'Promocion CI', 15,
+              '2026-12-01', '2026-12-31',
+              '10:00:00', '12:00:00'
+          );
+
+          INSERT INTO pagos (estado)
+          VALUES ('CONTRACARGO');
+
+          SHOW CREATE TABLE promociones_cancha;
+          SHOW CREATE TABLE pagos;
+
+          SELECT id, estado FROM pagos ORDER BY id;
+          SQL
+
+          promociones=$("${db[@]}" -N -B -e \
+            "SELECT COUNT(*) FROM promociones_cancha WHERE activa=b'1'")
+
+          originales=$("${db[@]}" -N -B -e \
+            "SELECT COUNT(*) FROM pagos WHERE estado IN ('APROBADO','PENDIENTE','RECHAZADO','REEMBOLSADO')")
+
+          contracargos=$("${db[@]}" -N -B -e \
+            "SELECT COUNT(*) FROM pagos WHERE estado='CONTRACARGO'")
+
+          test "$promociones" = "1"
+          test "$originales" = "4"
+          test "$contracargos" = "1"
+
+          echo "MIGRACIONES MYSQL 8.4 APROBADAS"

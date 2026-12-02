@@ -42,7 +42,19 @@ export class AuthService {
 
   readonly usuario$ = this.usuarioSubject.asObservable();
 
-  constructor(private http: HttpClient) {}
+  // El evento storage sincroniza el cierre de sesion entre pestanas del mismo origen.
+  // No se utiliza para autenticar usuarios: el backend siempre valida el JWT.
+  private readonly alCambiarAlmacenamiento = (event: StorageEvent): void => {
+    if (event.storageArea !== localStorage) return;
+    if (event.key !== 'token' && event.key !== 'usuario' && event.key !== null) return;
+    this.usuarioSubject.next(this.leerUsuarioGuardado());
+  };
+
+  constructor(private http: HttpClient) {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', this.alCambiarAlmacenamiento);
+    }
+  }
 
   register(data: RegistroRequest): Observable<any> {
     return this.http.post(`${this.authApiUrl}/register`, data).pipe(
@@ -117,19 +129,22 @@ export class AuthService {
     }
   }
 
+  // No adjuntar tokens vencidos o mal formados en solicitudes posteriores.
   getToken(): string | null {
-    return localStorage.getItem('token');
+    const token = localStorage.getItem('token');
+    if (!token || !this.tokenEstaVigente(token)) {
+      if (token || localStorage.getItem('usuario')) this.logout();
+      return null;
+    }
+    return token;
   }
 
   getUsuario(): Usuario | null {
-    return this.usuarioSubject.value;
+    return this.getToken() ? this.usuarioSubject.value : null;
   }
 
   estaLogueado(): boolean {
-    const token=this.getToken();
-    if(!token)return false;
-    try {const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(typeof payload.exp!=='number'||payload.exp*1000<=Date.now()){this.logout();return false;}return true;}
-    catch {this.logout();return false;}
+    return this.getToken() !== null;
   }
 
   esDueno(): boolean {
@@ -145,15 +160,38 @@ export class AuthService {
     this.usuarioSubject.next(usuario);
   }
 
+  // El navegador solo consulta el vencimiento; NO valida la firma del JWT.
+  // La verificacion criptografica y la autorizacion corresponden a Spring Boot.
+  private tokenEstaVigente(token: string): boolean {
+    try {
+      const partes = token.split('.');
+      if (partes.length !== 3 || !partes[1]) return false;
+      const payload = JSON.parse(atob(partes[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number'
+        && Number.isFinite(payload.exp)
+        && payload.exp * 1000 > Date.now();
+    } catch {
+      return false;
+    }
+  }
+
   private leerUsuarioGuardado(): Usuario | null {
+    const token = localStorage.getItem('token');
+    if (!token || !this.tokenEstaVigente(token)) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('usuario');
+      return null;
+    }
     const raw = localStorage.getItem('usuario');
     if (!raw) return null;
-
     try {
-      return JSON.parse(raw) as Usuario;
+      const usuario = JSON.parse(raw) as Usuario;
+      if (!usuario || typeof usuario !== 'object') throw new Error('Usuario invalido');
+      return usuario;
     } catch {
       localStorage.removeItem('usuario');
       return null;
     }
   }
+
 }

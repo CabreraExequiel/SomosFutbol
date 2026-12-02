@@ -79,6 +79,7 @@ public class SecurityConfig {
                                 "/api/canchas",
                                 "/api/canchas/*",
                                 "/api/canchas/*/horarios",
+                                "/api/canchas/*/cotizacion",
                                 "/api/canchas/duenos/*",
                                 "/api/media/**",
                                 "/api/publicaciones/videos/archivo/*"

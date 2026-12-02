@@ -15,6 +15,11 @@ import java.util.Optional;
 
 public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
+    // 12C4D4-R1: consultar el ID sin cargar la entidad Reserva.
+    @Query("select r.cancha.id from Reserva r where r.id = :id")
+    Optional<Long> findCanchaIdByReservaId(@Param("id") Long id);
+
+
     long countByEstado(EstadoReserva estado);
 
     // 09D1: consulta administrativa paginada, de solo lectura. ManyToOne con EntityGraph
@@ -55,5 +60,10 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     List<Reserva> findByCanchaIdAndFechaAndEstadoIn(Long canchaId, LocalDate fecha, List<EstadoReserva> estados);
     @Query("select r.id from Reserva r where r.estado=com.canchasya.api.model.EstadoReserva.PENDIENTE and r.expiresAt<=:ahora")
     List<Long> pendientesVencidas(java.time.Instant ahora,org.springframework.data.domain.Pageable pageable);
-}
 
+    /** 11A: estadisticas acotadas al propietario y rango de fechas. */
+    @Query("select r from Reserva r join fetch r.cancha c where c.dueno.id = :duenoId and r.fecha between :desde and :hasta")
+    List<Reserva> buscarParaEstadisticasDueno(@Param("duenoId") Long duenoId,
+                                               @Param("desde") LocalDate desde,
+                                               @Param("hasta") LocalDate hasta);
+}

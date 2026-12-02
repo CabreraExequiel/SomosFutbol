@@ -119,7 +119,7 @@ export interface AdminReservaResumen {
   pagoRequerido: boolean;
 }
 
-export type AdminPagoEstado = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'REEMBOLSADO';
+export type AdminPagoEstado = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'REEMBOLSADO' | 'CONTRACARGO';
 
 export interface AdminReservaPagoDetalle {
   id: number;

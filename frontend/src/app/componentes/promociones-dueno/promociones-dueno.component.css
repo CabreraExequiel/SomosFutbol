@@ -1,0 +1,15 @@
+.promos-11c{margin:24px 0;padding:24px}.promos-cabecera{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}.promos-cabecera h2{margin:6px 0}.promos-cabecera p{margin:0 0 14px}.promos-aclaracion{font-size:.9rem;line-height:1.5;color:#485571;background:#f5f8ff;padding:12px;border-radius:9px}.promos-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0 24px}.promos-form label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.9rem}.promos-form input,.promos-form select{min-width:0;border:1px solid #cad3e4;border-radius:8px;padding:10px;color:#13223e;background:white}.promos-form button{align-self:end;min-height:42px}.promos-lista{display:grid;gap:10px}.promos-tarjeta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px;border:1px solid #dce4f0;border-radius:9px}.promos-tarjeta>div{flex:1;min-width:210px}.promos-tarjeta p{margin:5px 0;color:#52617a;font-size:.85rem}.promos-pct{color:#a14711;font-size:1.2rem}.promos-inactiva{color:#64748b}@media(max-width:650px){.promos-11c{padding:14px}}
+
+/* 11E — promociones accesibles desde telefono. */
+.promos-form :is(input,select,button), .promos-cabecera button, .promos-tarjeta button { min-height:44px; }
+.promos-tarjeta { min-width:0; }
+.promos-tarjeta > div { overflow-wrap:anywhere; }
+@media(max-width:650px) {
+  .promos-11c { max-width:100%; padding:14px; }
+  .promos-form { grid-template-columns:minmax(0,1fr); }
+  .promos-form label { min-width:0; }
+  .promos-cabecera button, .promos-form button { width:100%; }
+  .promos-tarjeta { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; }
+  .promos-tarjeta > div { min-width:0; }
+  .promos-tarjeta .secondary-button { grid-column:1/-1; width:100%; }
+}

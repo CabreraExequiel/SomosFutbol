@@ -1,0 +1,96 @@
+<section class="surface-card calendario-11b" aria-labelledby="calendario-11b-titulo">
+  <header class="calendario-cabecera">
+    <div>
+      <span class="page-eyebrow">Etapa 11B</span>
+      <h2 id="calendario-11b-titulo">Calendario del complejo</h2>
+      <p>Consultá turnos, reservas y bloqueos de tus canchas. La disponibilidad se consulta al backend.</p>
+    </div>
+    <button class="secondary-button" type="button" [disabled]="!canchaSeleccionada || cargando" (click)="actualizar()">Actualizar agenda</button>
+  </header>
+
+  @if (canchas.length === 0) {
+    <p class="calendario-aviso">Publicá una cancha para consultar su calendario.</p>
+  } @else {
+    <div class="calendario-controles">
+      <label>Cancha
+        <select [ngModel]="canchaId" (ngModelChange)="seleccionarCancha($event)" aria-label="Cancha del calendario">
+          @for (c of canchas; track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+        </select>
+      </label>
+      <label>Fecha
+        <input type="date" [ngModel]="fechaBase" (ngModelChange)="cambiarFecha($event)" aria-label="Fecha del calendario" />
+      </label>
+      <div class="vista-botones" role="group" aria-label="Vista del calendario">
+        <button type="button" [class.activa]="vista === 'dia'" [attr.aria-pressed]="vista === 'dia'" (click)="cambiarVista('dia')">Día</button>
+        <button type="button" [class.activa]="vista === 'semana'" [attr.aria-pressed]="vista === 'semana'" (click)="cambiarVista('semana')">Semana</button>
+      </div>
+      <div class="fecha-botones" role="group" aria-label="Navegación de fechas">
+        <button type="button" class="secondary-button" (click)="mover(-1)" aria-label="Período anterior">‹</button>
+        <button type="button" class="secondary-button" (click)="irHoy()">Hoy</button>
+        <button type="button" class="secondary-button" (click)="mover(1)" aria-label="Período siguiente">›</button>
+      </div>
+      <button type="button" class="secondary-button" [disabled]="!canchaSeleccionada" (click)="abrirAgenda.emit(canchaSeleccionada)">Editar horarios y bloqueos</button>
+    </div>
+
+    <div class="calendario-leyenda" aria-label="Leyenda">
+      <span><i class="punto libre"></i> Libre</span>
+      <span><i class="punto pendiente"></i> Pendiente</span>
+      <span><i class="punto confirmada"></i> Confirmada</span>
+      <span><i class="punto bloqueado"></i> Bloqueado</span>
+      <span><i class="punto ocupado"></i> Ocupado</span>
+    </div>
+    @if (error) { <p role="alert" class="app-alert error">{{ error }}</p> }
+    @if (cargando) { <p role="status">Cargando calendario...</p> }
+    @if (!cargando && dias.length) {
+      @if (vista === 'semana') {
+        <p class="calendario-ayuda-movil">Deslizá el calendario hacia los lados para consultar los siete días de la semana.</p>
+      }
+      <div class="calendario-dias" [class.vista-dia]="vista === 'dia'">
+        @for (dia of dias; track dia.fecha) {
+          <article class="dia-columna" [class.es-hoy]="dia.fecha === hoy">
+            <h3>{{ dia.etiqueta }} <small>{{ dia.fecha }}</small></h3>
+            @if (dia.fecha < hoy) {
+              <p class="calendario-aviso">Fecha pasada. Se muestran las reservas registradas, no la disponibilidad histórica.</p>
+            } @else if (dia.error) {
+              <p class="calendario-aviso">No pudimos consultar la disponibilidad de este día. Puede estar fuera del rango permitido o la cancha pausada.</p>
+            } @else if (!dia.disponibilidad) {
+              <p class="calendario-aviso">Disponibilidad consultable hasta 90 días desde hoy.</p>
+            } @else {
+              @for (t of turnos(dia); track t.inicio) {
+                @if (t.reserva) {
+                  <button type="button" class="turno" [ngClass]="t.estado" (click)="abrirDetalle.emit(t.reserva.id)" [attr.aria-label]="'Ver reserva '+t.reserva.id+' de '+t.inicio+' a '+t.fin">
+                    <strong>{{ t.inicio }}–{{ t.fin }}</strong>
+                    <span>{{ etiquetaEstado(t.estado) }}</span>
+                  </button>
+                } @else {
+                  <div class="turno" [ngClass]="t.estado">
+                    <strong>{{ t.inicio }}–{{ t.fin }}</strong>
+                    <span>{{ etiquetaEstado(t.estado) }}</span>
+                  </div>
+                }
+              } @empty {
+                <p class="calendario-aviso">No hay horarios publicados para este día.</p>
+              }
+            }
+            @if (reservasDelDia(dia.fecha).length) {
+              <div class="reservas-dia">
+                <h4>Reservas del día</h4>
+                @for (r of reservasDelDia(dia.fecha); track r.id) {
+                  <button type="button" class="reserva-dia"
+                    [class.confirmada]="r.estado === 'CONFIRMADA'"
+                    [class.pendiente]="r.estado === 'PENDIENTE'"
+                    [class.inactiva]="r.estado !== 'CONFIRMADA' && r.estado !== 'PENDIENTE'"
+                    (click)="abrirDetalle.emit(r.id)">
+                    <span>{{ r.horaInicio | slice:0:5 }}–{{ r.horaFin | slice:0:5 }} · #{{ r.id }}</span>
+                    <small>{{ r.estado }} · {{ r.userNombre }}</small>
+                  </button>
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
+    <p class="calendario-nota">Los turnos libres son orientativos y pueden cambiar al recibir nuevas reservas. Las reservas canceladas se muestran en el listado histórico, pero no ocupan disponibilidad. Los bloqueos y horarios publicados pueden cambiar durante la semana.</p>
+  }
+</section>

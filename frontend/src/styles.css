@@ -236,3 +236,102 @@ img {
 :root{color-scheme:light}body{background:#f5f6f8}button,input,select,textarea{font:inherit}button:disabled{cursor:not-allowed;opacity:.6}a,button,input,textarea,select{ -webkit-tap-highlight-color:transparent} :focus-visible{outline:3px solid #f97316;outline-offset:3px}input,textarea,select{max-width:100%}img{max-width:100%}a{overflow-wrap:anywhere}.app-alert{padding:14px 18px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;line-height:1.55;color:#1e40af;margin:16px 0}.app-alert.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}.app-alert.success{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.filter-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}.filter-tabs button{background:white;border:1px solid var(--borde);border-radius:30px;padding:10px 16px;color:var(--texto-suave);cursor:pointer;font-weight:700}.filter-tabs .active{background:var(--tinta);color:white;border-color:var(--tinta)}.text-button{border:0;background:transparent;color:var(--naranja-oscuro);padding:8px;font-weight:700;cursor:pointer}.liked{color:var(--naranja-oscuro)!important;background:var(--naranja-suave)!important}.skip-link{position:fixed;left:16px;top:-100px;z-index:1000;background:var(--tinta);color:white;padding:14px;border-radius:8px}.skip-link:focus{top:12px}.page-title{letter-spacing:-.04em}.page-subtitle{max-width:780px}textarea{resize:vertical}.surface-card{box-shadow:0 6px 24px #0f172a05}
 
 .spinner{display:inline-block;width:29px;height:29px;border:3px solid #fed7aa;border-top-color:var(--naranja);border-radius:50%;animation:girar .8s linear infinite}@keyframes girar{to{transform:rotate(360deg)}}
+
+
+/* Etapa 11E — estilos del panel de duenos movidos al global para reducir
+   el CSS encapsulado del dashboard, siempre bajo .dashboard-dueno. */
+/* Etapa 11A - estadísticas del propietario (aisladas del resto del panel). */
+.dashboard-dueno .panel-estadisticas-11a { margin-top: 24px; padding: 23px; }
+.dashboard-dueno .filtros-estadisticas-11a { display:flex; flex-wrap:wrap; align-items:end; gap: 12px; margin: 16px 0 21px; }
+.dashboard-dueno .filtros-estadisticas-11a label { display:grid; gap:6px; flex:1 1 150px; color:var(--texto); font-size:.78rem; font-weight:700; }
+.dashboard-dueno .filtros-estadisticas-11a input,
+.dashboard-dueno .filtros-estadisticas-11a select { min-height:40px; width:100%; border:1px solid var(--borde); border-radius:9px; padding:8px 10px; background:white; }
+.dashboard-dueno .filtros-estadisticas-11a button { min-height:40px; }
+.dashboard-dueno .indicadores-11a { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.dashboard-dueno .indicadores-11a article { display:grid; gap:8px; min-height:96px; padding:15px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
+.dashboard-dueno .indicadores-11a small,
+.dashboard-dueno .ocupacion-global-11a small { color:#64748b; line-height:1.4; }
+.dashboard-dueno .indicadores-11a strong { font-size:1.27rem; color:#0f172a; overflow-wrap:anywhere; }
+.dashboard-dueno .ocupacion-global-11a { margin-top:20px; display:grid; gap:10px; }
+.dashboard-dueno .titulo-ocupacion-11a { display:flex; justify-content:space-between; gap:12px; }
+.dashboard-dueno .barra-ocupacion-11a { height:12px; overflow:hidden; border-radius:99px; background:#e2e8f0; }
+.dashboard-dueno .barra-ocupacion-11a > div { height:100%; border-radius:99px; background:#f97316; }
+.dashboard-dueno .tabla-estadisticas-scroll-11a { overflow-x:auto; margin-top:20px; }
+.dashboard-dueno .tabla-estadisticas-11a { border-collapse:collapse; width:100%; min-width:600px; text-align:left; font-size:.8rem; }
+.dashboard-dueno .tabla-estadisticas-11a th,
+.dashboard-dueno .tabla-estadisticas-11a td { padding:11px 10px; border-bottom:1px solid #e2e8f0; }
+.dashboard-dueno .tabla-estadisticas-11a thead { background:#f8fafc; }
+.dashboard-dueno .nota-estadisticas-11a { font-size:.74rem; line-height:1.5; color:#64748b; margin:15px 0 0; }
+@media(max-width:700px) {
+.dashboard-dueno .indicadores-11a { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:430px) {
+.dashboard-dueno .indicadores-11a { grid-template-columns:1fr; }
+.dashboard-dueno .panel-estadisticas-11a { padding:15px; } }
+
+/* Etapa 11D: exportacion segura de reportes con filtros de la 11A. */
+.dashboard-dueno .descargas-11d { margin-top: 1.25rem; padding: 1rem; border: 1px solid #dfe5ee; border-radius: 14px; background: #f9fbff; }
+.dashboard-dueno .descargas-11d h3 { margin: .25rem 0; }
+.dashboard-dueno .descargas-11d p { margin: 0 0 .75rem; color: #536782; }
+.dashboard-dueno .descargas-11d small { display: block; margin-top: .75rem; color: #536782; }
+.dashboard-dueno .botones-descarga-11d { display: flex; flex-wrap: wrap; gap: .65rem; }
+.dashboard-dueno .botones-descarga-11d button { white-space: normal; }
+@media (max-width: 640px) {
+.dashboard-dueno .botones-descarga-11d { flex-direction: column; }
+.dashboard-dueno .botones-descarga-11d button { width: 100%; } }
+
+
+/* Etapa 11E — accesibilidad y adaptación de la pantalla de estadísticas. */
+.dashboard-dueno .tabla-estadisticas-scroll-11a:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+.dashboard-dueno .filtros-estadisticas-11a :is(input, select, button),
+.dashboard-dueno .botones-descarga-11d button { min-height: 44px; }
+.dashboard-dueno .tabla-estadisticas-11a th { white-space: nowrap; }
+.dashboard-dueno .tabla-estadisticas-11a td { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .dashboard-dueno .resumen-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dashboard-dueno .tarjeta-reserva { display: grid; grid-template-columns: 40px minmax(0,1fr); align-items: start; }
+  .dashboard-dueno .tarjeta-reserva .reserva-horario,
+  .dashboard-dueno .tarjeta-reserva .estados-reserva,
+  .dashboard-dueno .tarjeta-reserva > button,
+  .dashboard-dueno .tarjeta-reserva .acciones-reserva { grid-column: 2; }
+  .dashboard-dueno .tarjeta-reserva > button { width: max-content; max-width: 100%; }
+  .dashboard-dueno .seccion-cabecera { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .dashboard-dueno { min-width: 0; }
+  .dashboard-dueno .resumen-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-dueno .resumen-card { min-width: 0; }
+  .dashboard-dueno .form-cancha { padding: 16px; }
+  .dashboard-dueno .tarjeta-cancha { grid-template-columns: 50px minmax(0,1fr); padding: 12px; gap: 11px; }
+  .dashboard-dueno .cancha-icono { width: 50px; height: 50px; }
+  .dashboard-dueno .cancha-titulo { flex-wrap: wrap; }
+  .dashboard-dueno .cancha-titulo h3,
+  .dashboard-dueno .cancha-info > p { overflow-wrap: anywhere; white-space: normal; }
+  .dashboard-dueno .cancha-acciones { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); justify-content:stretch; }
+  .dashboard-dueno .cancha-acciones > * { min-width:0; min-height:44px; justify-content:center; text-align:center; }
+  .dashboard-dueno .reserva-filtros label { min-width:0; flex:1 1 100%; }
+  .dashboard-dueno .reserva-filtros input,
+  .dashboard-dueno .reserva-filtros select,
+  .dashboard-dueno .reserva-filtros button { width:100%; min-height:44px; }
+  .dashboard-dueno .tarjeta-reserva { padding:12px; gap:9px; }
+  .dashboard-dueno .tarjeta-reserva > button,
+  .dashboard-dueno .tarjeta-reserva .acciones-reserva { grid-column:1/-1; width:100%; }
+  .dashboard-dueno .tarjeta-reserva > button,
+  .dashboard-dueno .acciones-reserva button { min-height:44px; }
+  .dashboard-dueno .acciones-reserva { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dashboard-dueno .filtros-estadisticas-11a label { flex:1 1 100%; min-width:0; }
+  .dashboard-dueno .filtros-estadisticas-11a button { width:100%; }
+  .dashboard-dueno .indicadores-11a { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dashboard-dueno .indicadores-11a article { min-width:0; padding:12px; }
+  .dashboard-dueno .indicadores-11a strong { font-size:1.08rem; }
+  .dashboard-dueno .panel-estadisticas-11a { padding:15px; }
+  .dashboard-dueno .botones-descarga-11d { display:grid; grid-template-columns:minmax(0,1fr); }
+  .dashboard-dueno .botones-descarga-11d button { width:100%; white-space:normal; }
+}
+@media (max-width: 375px) {
+  .dashboard-dueno .cancha-acciones,
+  .dashboard-dueno .indicadores-11a,
+  .dashboard-dueno .acciones-reserva { grid-template-columns:minmax(0,1fr); }
+}

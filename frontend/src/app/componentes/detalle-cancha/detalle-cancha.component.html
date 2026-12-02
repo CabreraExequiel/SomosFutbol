@@ -153,11 +153,11 @@
         <div class="fila-horarios">
           <label class="campo">
             <span>Desde</span>
-            <input type="time" name="horaInicio" [(ngModel)]="horaInicio" step="1800" [disabled]="consultando||!disponibilidad||reservando||confirmando" required />
+            <input type="time" name="horaInicio" [(ngModel)]="horaInicio" (change)="actualizarCotizacion()" step="1800" [disabled]="consultando||!disponibilidad||reservando||confirmando" required />
           </label>
           <label class="campo">
             <span>Hasta</span>
-            <input type="time" name="horaFin" [(ngModel)]="horaFin" step="1800" [disabled]="consultando||!disponibilidad||reservando||confirmando" required />
+            <input type="time" name="horaFin" [(ngModel)]="horaFin" (change)="actualizarCotizacion()" step="1800" [disabled]="consultando||!disponibilidad||reservando||confirmando" required />
           </label>
         </div>
         @if(consultando){<p role="status">Consultando horarios…</p>}
@@ -184,10 +184,20 @@
         }
         <div class="resumen-precio">
           <span>{{seleccionValida?'Total de la reserva':'Precio por hora'}}</span>
-          <strong>$ {{ (seleccionValida?total:cancha.precioHora) | number: '1.2-2' }}</strong>
+          @if(cotizacionValida){
+            <strong>$ {{ total | number: '1.2-2' }}</strong>
+          } @else if (seleccionValida) {
+            <strong>{{cotizando?'Cotizando...':'Pendiente de cotización'}}</strong>
+          } @else {
+            <strong>$ {{ cancha.precioHora | number:'1.2-2' }}</strong>
+          }
         </div>
+        @if(cotizacionValida && cotizacion!.descuentoPct>0){
+          <p class="disponibilidad-06d-seleccion" role="status">Promoción {{cotizacion!.promocion}} · -{{cotizacion!.descuentoPct}}%. Antes: ${{cotizacion!.precioBase | number:'1.2-2'}}.</p>
+        }
+        @if(errorCotizacion){<p class="app-alert error" role="alert">{{errorCotizacion}}</p>}
         @if (!confirmando) {
-        <button type="submit" class="primary-button btn-reservar" [disabled]="!seleccionValida || reservando || consultando">
+        <button type="submit" class="primary-button btn-reservar" [disabled]="!cotizacionValida || reservando || consultando">
           Revisar reserva <span aria-hidden="true">→</span>
         </button>
         } @else {
@@ -200,7 +210,7 @@
             <div><dt>Horario</dt><dd>{{ horaInicio }} a {{ horaFin }}</dd></div>
             <div><dt>Total estimado</dt><dd>$ {{ total | number:'1.2-2' }}</dd></div>
           </dl>
-          <p>Antes de crear la reserva volveremos a consultar la disponibilidad. El servidor debe validar nuevamente el turno para evitar superposiciones.</p>
+          <p>Antes de crear la reserva volveremos a consultar la disponibilidad. El precio definitivo se recalcula en el servidor al reservar.</p>
           <button type="button" class="primary-button btn-reservar" [disabled]="reservando" (click)="reservar()">{{reservando ? 'Verificando y reservando…' : 'Confirmar reserva'}}</button>
           <button type="button" class="cancelar-06e" [disabled]="reservando" (click)="cancelarConfirmacion()">Modificar selección</button>
         </section>

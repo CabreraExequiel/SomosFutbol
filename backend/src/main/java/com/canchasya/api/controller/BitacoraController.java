@@ -47,7 +47,7 @@ public class BitacoraController {
         if (pagina < 0 || pagina > 10000) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Página inválida");
         String n = filtro(nivel, "ERROR", "INFO");
         String o = filtro(origen, "BACKEND", "FRONTEND", "AUDITORIA");
-        String a = filtro(ambiente, "local", "production");
+        String a = filtro(ambiente, "local", "test", "production");
         String e = filtro(estado, "PENDIENTE", "EN_INVESTIGACION", "RESUELTO");
         String termino = buscar == null ? "" : buscar.trim();
         if (termino.length() > 100 || termino.chars().anyMatch(Character::isISOControl)) {
@@ -88,7 +88,7 @@ public class BitacoraController {
         if (dias != 7 && dias != 30) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El período debe ser de 7 o 30 días");
         }
-        String a = filtro(ambiente, "local", "production");
+        String a = filtro(ambiente, "local", "test", "production");
         LocalDate hoy = LocalDate.now(ZoneOffset.UTC);
         LocalDate primerDia = hoy.minusDays(dias - 1L);
         Instant inicio = primerDia.atStartOfDay(ZoneOffset.UTC).toInstant();
@@ -227,7 +227,7 @@ public class BitacoraController {
         }
         String e = filtro(estado, "PENDIENTE", "EN_INVESTIGACION", "RESUELTO");
         String o = filtro(origen, "BACKEND", "FRONTEND");
-        String a = filtro(ambiente, "local", "production");
+        String a = filtro(ambiente, "local", "test", "production");
         String termino = buscar == null ? "" : buscar.trim();
         if (termino.length() > 100 || termino.chars().anyMatch(Character::isISOControl)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Búsqueda inválida");

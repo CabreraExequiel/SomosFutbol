@@ -659,8 +659,8 @@ public class PublicacionService {
                         } catch (RuntimeException error) {
                             // La BD ya confirmó la eliminación. No devolver un falso error HTTP:
                             // registrar el fallo para poder limpiar el archivo pendiente.
-                            LOGGER.error("No se pudo limpiar el MP4 de la publicación {} (videoId={})",
-                                    id, videoPublicId, error);
+                            LOGGER.error("No se pudo limpiar el MP4 de la publicacion {} (videoId={}). Tipo={}",
+                                    id, videoPublicId, error.getClass().getSimpleName());
                         }
                     }
                 });

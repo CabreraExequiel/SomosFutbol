@@ -113,7 +113,7 @@
                   class="estado-pago"
                   [ngClass]="r.estadoPago"
                   >
-                  {{ etiquetaEstadoPago(r.estadoPago) }}
+                  {{ etiquetaEstadoPagoReserva(r) }}
                 </span>
               }
             </div>
@@ -168,6 +168,23 @@
             }
           </div>
           @if(r.expiresAt && r.estado==='PENDIENTE'){<p class="nota-pago">{{vencida(r)?'El plazo de pago venció. Creá una nueva reserva.':'Pagá y coordiná la confirmación antes de '}} @if(!vencida(r)){ {{r.expiresAt|date:'dd/MM HH:mm':'-0300'}} (Argentina) }</p>}
+          @if (r.estado === 'CANCELADA' && r.estadoPago === 'PENDIENTE') {
+            <p class="nota-pago" role="status">
+              Reserva cancelada; el intento de pago aun figura sin confirmar.
+              No intentes pagar esta reserva. Si te debitaron dinero, contacta a soporte para verificarlo.
+            </p>
+          }
+          @if (r.estadoPago === 'CONTRACARGO') {
+            <p class="sf-aviso-financiero-08d5 sf-disputa-08d5" role="status">
+              <strong>Pago en disputa.</strong> Se registró un contracargo. No significa que te hayan reembolsado.
+              Esta reserva requiere revisión; comunicate con soporte antes de intentar otro pago.
+            </p>
+          } @else if (r.estadoPago === 'REEMBOLSADO') {
+            <p class="sf-aviso-financiero-08d5 sf-reembolso-08d5" role="status">
+              <strong>Reembolso informado.</strong> El sistema registró la devolución del pago.
+              Consultá la acreditación en el medio de pago original; puede demorar según la entidad.
+            </p>
+          }
           @if (r.pagoRequerido && r.estado === 'PENDIENTE') {
             <p class="nota-pago">
               La reserva se confirma automáticamente cuando Mercado Pago aprueba el cobro.

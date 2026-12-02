@@ -179,7 +179,8 @@ export class ReservasComponent implements OnInit, OnDestroy {
     return !this.vencida(reserva) && reserva.pagoRequerido
       && reserva.estado === 'PENDIENTE'
       && reserva.estadoPago !== 'APROBADO'
-      && reserva.estadoPago !== 'REEMBOLSADO';
+      && reserva.estadoPago !== 'REEMBOLSADO'
+      && reserva.estadoPago !== 'CONTRACARGO';
   }
 
   puedeCancelar(reserva: any): boolean {
@@ -193,12 +194,20 @@ export class ReservasComponent implements OnInit, OnDestroy {
     return 'Pagar con Mercado Pago';
   }
 
+  etiquetaEstadoPagoReserva(reserva: any): string {
+    if (reserva.estado === 'CANCELADA' && reserva.estadoPago === 'PENDIENTE') {
+      return 'Pago sin confirmar';
+    }
+    return this.etiquetaEstadoPago(reserva.estadoPago);
+  }
+
   etiquetaEstadoPago(estado: string | null): string {
     const etiquetas: Record<string, string> = {
       PENDIENTE: 'Pago pendiente',
       APROBADO: 'Pago aprobado',
       RECHAZADO: 'Pago rechazado',
       REEMBOLSADO: 'Pago reembolsado',
+      CONTRACARGO: 'Pago en disputa',
     };
     return estado ? etiquetas[estado] || estado : '';
   }

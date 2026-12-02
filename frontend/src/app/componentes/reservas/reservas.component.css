@@ -176,6 +176,7 @@
 
 .estado-pago.APROBADO { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
 .estado-pago.RECHAZADO { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+.estado-pago.CONTRACARGO { color: #9a3412; background: #fff7ed; border-color: #fed7aa; }
 .estado-pago.REEMBOLSADO { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
 
 .reserva-datos {
@@ -461,6 +462,13 @@
 .reservas-conteo-06g { margin: 8px 0 16px; color: var(--texto-suave,#64748b); font-size: .78rem; }
 @media(max-width: 1050px) { .reservas-filtros-06g { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width: 560px) { .reservas-filtros-06g { grid-template-columns: minmax(0,1fr); } }
+
+/* Etapa 08D5: información financiera sin confundir reintegro y contracargo. */
+.sf-aviso-financiero-08d5{grid-column:2/-1;max-width:100%;margin:0;padding:12px 14px;border:1px solid;border-radius:11px;font-size:.8rem;line-height:1.5}
+.sf-aviso-financiero-08d5 strong{font-weight:800}
+.sf-disputa-08d5{background:#fff7ed;color:#7c2d12;border-color:#fdba74}
+.sf-reembolso-08d5{background:#f0fdf4;color:#14532d;border-color:#86efac}
+@media(max-width:640px){.sf-aviso-financiero-08d5{grid-column:1/-1}}
 
 /* 06H - Confirmación de cancelaciones */
 .cancelacion-fondo-06h{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,20,35,.72)}

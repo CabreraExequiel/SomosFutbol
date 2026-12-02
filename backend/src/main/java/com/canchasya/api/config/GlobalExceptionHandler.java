@@ -1,31 +1,36 @@
+
 package com.canchasya.api.config;
 
 import com.canchasya.api.exception.ApiException;
-import lombok.extern.slf4j.Slf4j;
 import com.canchasya.api.service.BitacoraService;
-import lombok.RequiredArgsConstructor;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
-import org.springframework.validation.ObjectError;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 @RestControllerAdvice
 @Slf4j
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
     private final BitacoraService bitacora;
 
     @ExceptionHandler(ApiException.class)
@@ -69,31 +74,62 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Conflicto de integridad de datos", ex);
+        log.warn("Conflicto de integridad de datos. Tipo={}", ex.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", "La operación entra en conflicto con datos existentes"));
     }
 
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
-    public ResponseEntity<Map<String,String>> handleForbidden(Exception ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message","No tenés permiso para realizar esta operación"));
+    public ResponseEntity<Map<String, String>> handleForbidden(Exception ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", "No tenés permiso para realizar esta operación"));
     }
-    @ExceptionHandler({org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
-            org.springframework.web.bind.MissingServletRequestParameterException.class})
-    public ResponseEntity<Map<String,String>> handleBadParameter(Exception ex) {
-        return ResponseEntity.badRequest().body(Map.of("message","Revisá los parámetros de la solicitud"));
+
+    @ExceptionHandler({
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<Map<String, String>> handleBadParameter(Exception ex) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("message", "Revisá los parámetros de la solicitud"));
     }
+
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
-    public ResponseEntity<Map<String,String>> handleNotFound(Exception ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message","Recurso no encontrado"));
+    public ResponseEntity<Map<String, String>> handleNotFound(Exception ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", "Recurso no encontrado"));
+    }
+
+    // Evita que un GET a un endpoint que solo acepta POST sea informado como error 500.
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, String>> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
+        ResponseEntity.BodyBuilder respuesta = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        Set<HttpMethod> permitidos = ex.getSupportedHttpMethods();
+        if (permitidos != null && !permitidos.isEmpty()) {
+            respuesta.allow(permitidos.toArray(new HttpMethod[0]));
+        }
+        return respuesta.body(Map.of("message", "Método HTTP no permitido"));
+    }
+
+    // 12C3D: respuesta HTTP asincrona inutilizable.
+    // No registrar como error interno ni intentar escribir al cliente.
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    public void handleAsyncResponseNotUsable(
+            org.springframework.web.context.request.async.AsyncRequestNotUsableException ex,
+            jakarta.servlet.http.HttpServletResponse response) {
+
+        log.debug("Respuesta asincrona no utilizable. Tipo={}",
+                ex.getClass().getSimpleName());
     }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneric(Exception ex, HttpServletRequest solicitud) {
-
-        log.error("Error no controlado: {}", ex.getClass().getSimpleName());
-
+        // Evitar escribir mensajes, rutas con identificadores o trazas con datos privados.
+        // La bitacora conserva un identificador SF y metadatos estructurados.
+        log.error("Error no controlado. Tipo={}", ex.getClass().getSimpleName());
         Map<String, String> body = new HashMap<>();
         body.put("message", "Ocurrió un error interno");
+
         // El método asignado a la URL es una pista: no implica que el error haya ocurrido dentro de él.
         Object asignado = solicitud.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE);
         String claseRuta = null;
@@ -102,10 +138,22 @@ public class GlobalExceptionHandler {
             claseRuta = handler.getBeanType().getName();
             metodoRuta = handler.getMethod().getName();
         }
-        body.put("codigo", bitacora.errorServidor(ex, solicitud.getRequestURI(), claseRuta, metodoRuta));
 
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(body);
+        try {
+            String codigo = bitacora.errorServidor(
+                    ex,
+                    solicitud.getRequestURI(),
+                    claseRuta,
+                    metodoRuta
+            );
+
+            if (codigo != null) {
+                body.put("codigo", codigo);
+            }
+        } catch (Exception errorBitacora) {
+            log.error("Error al registrar en la bitácora. Tipo={}", errorBitacora.getClass().getSimpleName());
+        }
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 }

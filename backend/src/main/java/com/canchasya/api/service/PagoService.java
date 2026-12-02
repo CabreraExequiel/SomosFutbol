@@ -30,6 +30,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -68,6 +69,13 @@ public class PagoService {
     @Value("${app.backend-public-url:}")
     private String backendPublicUrl;
 
+    // Guardia adicional exclusiva de la configuracion mp-test.
+    @Value("${spring.profiles.active:}")
+    private String activeProfiles;
+
+    @Value("${MP_OAUTH_TEST_USER_FALLBACK:false}")
+    private boolean oauthTestUserFallback;
+
     @PostConstruct
     void validarConfiguracion() {
         if (esVacio(webhookSecret)) {
@@ -84,6 +92,24 @@ public class PagoService {
             throw new IllegalStateException(
                     "BACKEND_PUBLIC_URL debe ser una URL HTTPS pública para Mercado Pago"
             );
+        }
+
+        if (esPerfilMpTest()) {
+            if (!testMode || oauthTestUserFallback) {
+                throw new IllegalStateException(
+                        "mp-test requiere MP_TEST_MODE=true y MP_OAUTH_TEST_USER_FALLBACK=false para activar el checkout"
+                );
+            }
+            if (!"mp-test.somos-futbol.com.ar".equalsIgnoreCase(backendUri.getHost())
+                    || backendUri.getPort() != -1
+                    || backendUri.getRawUserInfo() != null
+                    || (backendUri.getRawPath() != null && !backendUri.getRawPath().isEmpty())
+                    || backendUri.getRawQuery() != null || backendUri.getRawFragment() != null) {
+                throw new IllegalStateException(
+                        "mp-test solo permite BACKEND_PUBLIC_URL=https://mp-test.somos-futbol.com.ar"
+                );
+            }
+            log.info("SF_MP_TEST_CHECKOUT_GUARD categoria=LOCAL_TEST_PRECONDITIONS_OK");
         }
 
         log.info(
@@ -123,6 +149,12 @@ public class PagoService {
             );
         }
 
+        // En el perfil mp-test, verificar de nuevo la identidad del vendedor
+        // ANTES de reutilizar una preferencia o crear una nueva. Nunca usar
+        // la forma del token (TEST/APP_USR) como unica prueba de sandbox.
+        Long duenoId = reserva.getCancha().getDueno().getId();
+        String tokenVerificado = esPerfilMpTest() ? verificarVendedorDePrueba(duenoId) : null;
+
         Pago pago = pagoRepository.findByReservaId(reservaId).orElseGet(() -> {
             Pago nuevo = new Pago();
             nuevo.setReserva(reserva);
@@ -138,6 +170,9 @@ public class PagoService {
             );
         }
 
+        if (pago.getEstado() == EstadoPago.CONTRACARGO) {
+            throw new ApiException("El pago esta en contracargo y requiere revision", HttpStatus.CONFLICT);
+        }
         if (pago.getEstado() == EstadoPago.REEMBOLSADO) {
             throw new ApiException(
                     "El pago de esta reserva fue reembolsado",
@@ -146,6 +181,14 @@ public class PagoService {
         }
 
         if (!esVacio(pago.getCheckoutUrl()) && !esVacio(pago.getMpPreferenceId())) {
+            // En mp-test, usar exclusivamente init_point de un vendedor test verificado;
+            // las preferencias historicas de sandbox requieren una reserva nueva.
+            if (testMode && !esCheckoutPermitidoEnPruebas(pago.getCheckoutUrl(), pago.getMpPreferenceId())) {
+                throw new ApiException(
+                        "La preferencia guardada no corresponde al checkout de prueba. Revisá la reserva de test.",
+                        HttpStatus.CONFLICT
+                );
+            }
             pago.setEstado(EstadoPago.PENDIENTE);
 
             log.info(
@@ -171,7 +214,12 @@ public class PagoService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", List.of(item));
-        body.put("payer", Map.of("email", reserva.getUser().getEmail()));
+        // En mp-test no preseleccionar el correo del jugador local: el comprador
+        // se identifica con su propia sesion de prueba en Checkout Pro.
+        // En los otros perfiles se preserva el comportamiento existente.
+        if (!esPerfilMpTest()) {
+            body.put("payer", Map.of("email", reserva.getUser().getEmail()));
+        }
         body.put("external_reference", pago.getId().toString());
         body.put("metadata", Map.of(
                 "pago_id", pago.getId(),
@@ -183,18 +231,22 @@ public class PagoService {
                 "pending", urlRetorno("pendiente")
         ));
         body.put("auto_return", "approved");
-        body.put("binary_mode", true);
+
+        body.put("binary_mode", !esPerfilMpTest());
 
         body.put("notification_url",backendPublicUrl+"/api/pagos/webhook?seller_id="+reserva.getCancha().getDueno().getId());
         if(reserva.getExpiresAt()!=null){body.put("expires",true);body.put("expiration_date_from",clock.instant().atOffset(java.time.ZoneOffset.UTC).toString());body.put("expiration_date_to",reserva.getExpiresAt().atOffset(java.time.ZoneOffset.UTC).toString());}
-        Map<String, Object> response = postPreferencia(body,cuentasMp.accessToken(reserva.getCancha().getDueno().getId()));
+        Map<String, Object> response = postPreferencia(body,
+                tokenVerificado != null ? tokenVerificado : cuentasMp.accessToken(duenoId));
         String preferenceId = texto(response.get("id"));
-        String initPoint = primerTexto(
-                response.get(testMode?"sandbox_init_point":"init_point"),
-                response.get("init_point")
-        );
+        // Checkout Pro con vendedor de prueba verificado: MP indica usar init_point.
+        // Nunca seleccionar init_point en un perfil test distinto de mp-test.
+        // En mp-test, NO usar sandbox_init_point como alternativa si falta init_point.
+        String initPoint = texto(response.get(esPerfilMpTest() ? "init_point"
+                : (testMode ? "sandbox_init_point" : "init_point")));
 
-        if (esVacio(preferenceId) || !esUrlHttps(initPoint)) {
+        if (esVacio(preferenceId) || !esUrlHttps(initPoint)
+                || (testMode && !esCheckoutPermitidoEnPruebas(initPoint, preferenceId))) {
             log.error(
                     "Mercado Pago devolvió una preferencia incompleta para el pago local {}",
                     pago.getId()
@@ -241,12 +293,14 @@ public class PagoService {
         boolean puedeContinuarPago =
                 reserva.getUser().getId().equals(user.getId())
                         && pago.getEstado() != EstadoPago.APROBADO
-                        && pago.getEstado() != EstadoPago.REEMBOLSADO;
+                        && pago.getEstado() != EstadoPago.REEMBOLSADO && pago.getEstado() != EstadoPago.CONTRACARGO;
 
-        return PagoResponse.fromEntity(
-                pago,
-                puedeContinuarPago ? pago.getCheckoutUrl() : null
-        );
+        String checkout = puedeContinuarPago ? pago.getCheckoutUrl() : null;
+        // No exponer URL guardada si su host o ID no corresponde al modo de prueba.
+        if (testMode && checkout != null && !esCheckoutPermitidoEnPruebas(checkout, pago.getMpPreferenceId())) {
+            checkout = null;
+        }
+        return PagoResponse.fromEntity(pago, checkout);
     }
 
     public void validarFirmaWebhook(
@@ -327,7 +381,7 @@ public class PagoService {
         }
 
         canchaRepository.findByIdForUpdate(referenciaPago.getReserva().getCancha().getId())
-            .orElseThrow(() -> new ApiException("Cancha no encontrada",HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new ApiException("Cancha no encontrada",HttpStatus.NOT_FOUND));
         Reserva reservaBloqueada = reservaRepository.findByIdForUpdate(
                 referenciaPago.getReserva().getId()
         ).orElse(null);
@@ -352,7 +406,7 @@ public class PagoService {
         }
 
         String estadoRemoto=texto(pagoMp.get("status"));
-        if(pago.getEstado()==EstadoPago.REEMBOLSADO) return;
+        if(pago.getEstado()==EstadoPago.REEMBOLSADO || pago.getEstado()==EstadoPago.CONTRACARGO) return;
         if(pago.getEstado()==EstadoPago.APROBADO && !(paymentId.equals(pago.getMpPaymentId()) && Set.of("refunded","charged_back").contains(estadoRemoto==null?"":estadoRemoto))) return;
 
         Pago pagoConMismoId =
@@ -385,7 +439,8 @@ public class PagoService {
         switch (status == null ? "" : status.toLowerCase(Locale.ROOT)) {
             case "approved" -> aprobar(pago, pagoMp);
             case "rejected", "cancelled" -> pago.setEstado(EstadoPago.RECHAZADO);
-            case "refunded", "charged_back" -> reembolsar(pago);
+            case "refunded" -> reembolsar(pago);
+            case "charged_back" -> registrarContracargo(pago);
             default -> pago.setEstado(EstadoPago.PENDIENTE);
         }
 
@@ -426,6 +481,46 @@ public class PagoService {
         return builder.build().encode().toUri();
     }
 
+    private boolean esPerfilMpTest() {
+        return activeProfiles != null && java.util.Arrays.stream(activeProfiles.split(","))
+                .map(String::trim).anyMatch("mp-test"::equals);
+    }
+
+    /** Comprobacion externa de la identidad sandbox; no registra tokens ni datos del usuario. */
+    @SuppressWarnings("unchecked")
+    private String verificarVendedorDePrueba(Long duenoId) {
+        String token = cuentasMp.accessToken(duenoId);
+        String idVendedor = cuentasMp.collector(duenoId);
+        try {
+            Map<String, Object> usuario = webClient.get()
+                    .uri("https://api.mercadolibre.com/users/me")
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .retrieve()
+                    .bodyToMono(Map.class)
+                    .block(Duration.ofSeconds(8));
+            Object etiquetas = usuario == null ? null : usuario.get("tags");
+            if (usuario == null || !idVendedor.equals(texto(usuario.get("id")))
+                    || !(etiquetas instanceof Collection<?> tags)
+                    || !tags.contains("test_user")) {
+                log.warn("SF_MP_TEST_CHECKOUT_GUARD categoria=SELLER_NOT_VERIFIED");
+                throw new ApiException(
+                        "No se pudo verificar que el vendedor es una cuenta de prueba",
+                        HttpStatus.CONFLICT
+                );
+            }
+            log.info("SF_MP_TEST_CHECKOUT_GUARD categoria=TEST_SELLER_VERIFIED");
+            return token;
+        } catch (ApiException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            log.warn("SF_MP_TEST_CHECKOUT_GUARD categoria=SELLER_LOOKUP_UNAVAILABLE");
+            throw new ApiException(
+                    "No se pudo comprobar la identidad de prueba del vendedor",
+                    HttpStatus.BAD_GATEWAY
+            );
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> postPreferencia(Map<String, Object> body, String accessToken) {
         try {
@@ -453,11 +548,21 @@ public class PagoService {
             return response;
 
         } catch (WebClientResponseException ex) {
-            log.warn(
-                    "Mercado Pago rechazó la preferencia. status={}, body={}",
-                    ex.getStatusCode().value(),
-                    "respuesta omitida"
-            );
+            // Diagnostico temporal exclusivo del perfil local mp-test.
+            // No habilitar este detalle en produccion; puede contener datos sensibles.
+            if (esPerfilMpTest()) {
+                log.warn(
+                        "MP_TEST_DIAGNOSTICO status={}, detalle={}",
+                        ex.getStatusCode().value(),
+                        limitarTexto(ex.getResponseBodyAsString())
+                );
+            } else {
+                log.warn(
+                        "Mercado Pago rechazó la preferencia. status={}",
+                        ex.getStatusCode().value()
+                );
+            }
+
             throw new ApiException(
                     "No se pudo iniciar el pago en Mercado Pago",
                     HttpStatus.BAD_GATEWAY
@@ -636,10 +741,10 @@ public class PagoService {
         );
 
         if (reserva.getEstado() == EstadoReserva.CANCELADA ||
-            (reserva.getExpiresAt()!=null && !reserva.getExpiresAt().isAfter(clock.instant()))) {
+                (reserva.getExpiresAt()!=null && !reserva.getExpiresAt().isAfter(clock.instant()))) {
             reserva.setEstado(EstadoReserva.CANCELADA);reservaRepository.save(reserva);
             if (primeraAprobacion) notificacionService.crear(reserva.getCancha().getDueno(),null,TipoNotificacion.PAGO,
-                "Reintegro pendiente","Llegó un pago para una reserva cancelada o vencida. Revisá el cobro y gestioná el reintegro desde Mercado Pago.","/mis-canchas",reserva.getId());
+                    "Reintegro pendiente","Llegó un pago para una reserva cancelada o vencida. Revisá el cobro y gestioná el reintegro desde Mercado Pago.","/mis-canchas",reserva.getId());
             if (primeraAprobacion) {
                 notificarSeguro(
                         () -> notificacionService.crear(
@@ -715,6 +820,31 @@ public class PagoService {
         );
     }
 
+    private void registrarContracargo(Pago pago) {
+        boolean primerContracargo = pago.getEstado() != EstadoPago.CONTRACARGO;
+        pago.setEstado(EstadoPago.CONTRACARGO);
+        Reserva reserva = pago.getReserva();
+        if (reserva.getEstado() != EstadoReserva.CANCELADA) {
+            reserva.setEstado(EstadoReserva.CANCELADA);
+            reservaRepository.save(reserva);
+        }
+        if (primerContracargo) {
+            notificarSeguro(() -> notificacionService.crear(
+                            reserva.getUser(), null, TipoNotificacion.PAGO,
+                            "Pago en contracargo",
+                            "El pago de la reserva de " + reserva.getCancha().getNombre()
+                                    + " esta en disputa. No significa que se haya confirmado un reembolso. Comunicate con soporte.",
+                            "/reservas", reserva.getId()),
+                    "notificacion de contracargo al jugador");
+            notificarSeguro(() -> notificacionService.crear(
+                            reserva.getCancha().getDueno(), null, TipoNotificacion.PAGO,
+                            "Contracargo informado",
+                            "El pago de la reserva " + reserva.getId()
+                                    + " presenta un contracargo. Revisa el caso en Mercado Pago antes de dar por devuelto el dinero.",
+                            "/mis-canchas", reserva.getId()),
+                    "notificacion de contracargo al dueno");
+        }
+    }
     private void reembolsar(Pago pago) {
         boolean cambio =
                 pago.getEstado() != EstadoPago.REEMBOLSADO;
@@ -855,6 +985,49 @@ public class PagoService {
             return "https".equalsIgnoreCase(uri.getScheme())
                     && uri.getHost() != null;
 
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    /** En mp-test solo se aceptan init_point oficiales asociados a la preferencia exacta. */
+    private boolean esCheckoutPermitidoEnPruebas(String url, String preferenceId) {
+        if (esPerfilMpTest()) return esInitPointVendedorDePrueba(url, preferenceId);
+        return esCheckoutSandboxSeguro(url);
+    }
+
+    /** Requiere perfil mp-test, URL HTTPS de MP y pref_id de la preferencia creada. */
+    private boolean esInitPointVendedorDePrueba(String url, String preferenceId) {
+        if (!esPerfilMpTest() || !testMode || oauthTestUserFallback
+                || esVacio(preferenceId) || !esUrlHttps(url)) return false;
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            String path = uri.getPath();
+            if (host == null || !("www.mercadopago.com".equalsIgnoreCase(host)
+                    || "www.mercadopago.com.ar".equalsIgnoreCase(host))) return false;
+            if (uri.getRawUserInfo() != null || uri.getPort() != -1
+                    || uri.getRawFragment() != null || path == null
+                    || !(path.startsWith("/checkout/") || path.startsWith("/mla/checkout/"))) return false;
+            var params = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
+            String id = params.getFirst("pref_id");
+            if (id == null) id = params.getFirst("preference-id");
+            return preferenceId.equals(id);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /** Solo URLs HTTPS del host oficial de sandbox, sin credenciales ni puerto alternativo. */
+    private boolean esCheckoutSandboxSeguro(String valor) {
+        if (!esUrlHttps(valor)) return false;
+        try {
+            URI uri = URI.create(valor);
+            String host = uri.getHost();
+            return host != null
+                    && ("sandbox.mercadopago.com".equalsIgnoreCase(host)
+                    || "sandbox.mercadopago.com.ar".equalsIgnoreCase(host))
+                    && uri.getRawUserInfo() == null && uri.getPort() == -1;
         } catch (IllegalArgumentException ex) {
             return false;
         }
