@@ -1,0 +1,16 @@
+ :host { display:block; min-width:0; }
+.crear-card { padding:24px; max-width:900px; margin:0 auto; }
+.crear-card h2 { margin:0 0 8px; color:var(--tinta); font-size:1.2rem; }
+.intro { color:var(--texto-suave); line-height:1.5; font-size:.9rem; }
+fieldset { border:0; padding:0; margin:20px 0; min-width:0; }
+.campos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.campos label { display:grid; gap:7px; min-width:0; font-size:.85rem; font-weight:650; color:var(--texto); }
+.ancho { grid-column:1/-1; }
+.campos input,.campos select,.campos textarea { width:100%; min-width:0; box-sizing:border-box; border:1px solid var(--borde); border-radius:9px; padding:11px 12px; background:white; color:var(--tinta); font:inherit; }
+.campos textarea { resize:vertical; }
+.campos small { font-weight:400; color:var(--texto-suave); }
+.campos .campo-error { color:#b91c1c; }
+.participa { display:flex; align-items:center; gap:10px; margin-top:22px; font-weight:650; }
+.participa input { accent-color:#ea580c; width:18px; height:18px; }
+.acciones { display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap; border-top:1px solid var(--borde); padding-top:18px; }
+@media(max-width:640px) { .campos { grid-template-columns:1fr; } .crear-card { padding:16px; } }

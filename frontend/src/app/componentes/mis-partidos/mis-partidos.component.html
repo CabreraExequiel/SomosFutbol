@@ -1,0 +1,141 @@
+<section class="page-container mis-page">
+  <header class="page-header">
+    <div><span class="page-eyebrow">Comunidad deportiva</span><h1 class="page-title">Mis partidos</h1><p class="page-subtitle">Consultá los encuentros que organizaste.</p></div>
+    <div class="acciones">@if (!borrador() && !cancelacion() && !ciclo() && !guardando() && faseParticipantes() !== 'decidiendo') { <a routerLink="/partidos" class="secondary-button">Partidos abiertos</a><a routerLink="/partidos/mis-inscripciones" class="secondary-button">Mis inscripciones</a> <a routerLink="/partidos/crear" class="primary-button">Crear partido</a> }<button type="button" class="secondary-button" (click)="actualizar()" [disabled]="cargando() || guardando() || !!borrador() || !!cancelacion() || !!ciclo() || faseParticipantes() === 'decidiendo'">Actualizar</button></div>
+  </header>
+  @if (avisoEdicion()) { <p role="status" class="app-alert">{{ avisoEdicion() }}</p> }
+  <div class="banner"><span>TUS ENCUENTROS</span><h2>El partido empieza con vos.</h2><p>Próximos encuentros, históricos y cancelados en un solo lugar.</p></div>
+  @if (cargando()) { <div class="surface-card carga" role="status">Cargando tus partidos...</div> }
+  @else if (error()) { <div class="app-alert error" role="alert"><p>{{ error() }}</p><button class="secondary-button" type="button" (click)="actualizar()">Reintentar</button></div> }
+  @else if (resultado(); as datos) {
+    <p aria-live="polite"><strong>{{ datos.totalElementos }} {{ datos.totalElementos === 1 ? 'partido organizado' : 'partidos organizados' }}</strong></p>
+    @if (!datos.contenido.length) { <div class="empty-state surface-card"><h2>Todavía no organizaste partidos</h2><p>Creá tu primer encuentro.</p><a routerLink="/partidos/crear" class="primary-button">Crear partido</a></div> }
+    <div class="mis-grid">
+    @for (p of datos.contenido; track p.id) {
+      <article class="surface-card encuentro">
+        <div class="fila"><span class="modalidad">Fútbol {{ p.modalidad.split('_')[1] }}</span><span class="estado" [class.cancelado]="!cuposInciertos().has(p.id) && p.estado === 'CANCELADO'" [class.historico]="!cuposInciertos().has(p.id) && p.estado === 'FINALIZADO'">{{ cuposInciertos().has(p.id) ? 'Por actualizar' : estado(p) }}</span></div>
+        <h2>{{ p.titulo }}</h2>
+        <p>{{ p.fecha | date:'dd/MM/yyyy' }} · {{ p.horaInicio.slice(0,5) }}–{{ p.horaFin.slice(0,5) }} hs</p>
+        @if ((p.estado === 'ABIERTO' || p.estado === 'COMPLETO') && horarioSuperado(p)) { <p class="aviso">Horario de inicio alcanzado</p> }
+        <p>{{ p.ciudad }}, {{ p.provincia }}<br>{{ p.ubicacion }}</p>
+        @if (p.descripcion) { <p class="descripcion">{{ p.descripcion }}</p> }
+        @if (cuposInciertos().has(p.id)) {
+          <p role="status">Cupos por actualizar. Consultá los participantes o el detalle.</p>
+        } @else {
+        <div class="fila"><strong>{{ p.jugadoresAceptados }}/{{ p.cuposTotales }} jugadores</strong><span>{{ p.estado === 'CANCELADO' ? 'Cupos históricos' : (p.estado === 'EN_CURSO' || p.estado === 'FINALIZADO') ? 'Inscripciones cerradas' : p.cuposDisponibles + ' cupos registrados' }}</span></div>
+        <div class="barra" role="progressbar" aria-label="Ocupación registrada" [attr.aria-valuenow]="ocupacion(p)" aria-valuemin="0" aria-valuemax="100"><div [style.width.%]="ocupacion(p)"></div></div>
+        }
+        <p>{{ cuposInciertos().has(p.id) ? 'Inscripción por actualizar' : p.tipoInscripcion === 'DIRECTA' ? 'Inscripción directa' : 'Con aprobación' }} @if (p.vinculadoAReserva) { · Reserva vinculada }</p>
+        <div class="fila pie"><strong>{{ p.precioPorJugador === null ? 'A confirmar' : p.precioPorJugador === 0 ? 'Gratis' : (p.precioPorJugador | currency:'ARS':'symbol-narrow':'1.0-2') }} <small>por jugador</small></strong><span>#{{ p.id }}</span></div>
+        <button class="secondary-button" type="button" [disabled]="guardando() || !!borrador() || !!cancelacion() || !!ciclo() || faseParticipantes() === 'decidiendo'" [attr.aria-expanded]="seleccionado() === p.id" (click)="seleccionado() === p.id ? cerrarDetalle() : abrirDetalle(p.id)">{{ seleccionado() === p.id ? 'Cerrar detalle' : 'Ver detalle' }}</button>
+        @if (seleccionado() === p.id) {
+          <section class="detalle" aria-label="Administración del partido">
+            @if (cargandoDetalle()) { <p role="status">Consultando permisos...</p> }
+            @else if (errorDetalle()) { <p role="alert">{{ errorDetalle() }}</p><button type="button" class="secondary-button" (click)="abrirDetalle(p.id)">Reintentar</button> }
+            @else if (detalle(); as d) {
+              <h3>Administración</h3><p>{{ d.partido.titulo }} · {{ administracionLista() ? estado(d.partido) : 'Estado por verificar' }}</p>
+              @if (administracionLista()) {
+                <p>Versión: {{ d.version }}</p>
+                <p>Edición: {{ d.puedeEditar ? 'Permitida' : 'No disponible' }}</p><p>Cancelación: {{ d.puedeCancelar ? 'Permitida' : 'No disponible' }}</p>
+                @if (d.motivoNoEditable) { <p>{{ d.motivoNoEditable }}</p> }
+              } @else {
+                <p role="status">{{ sincronizandoAdministracion() ? 'Actualizando permisos y versión...' : 'Permisos y versión por verificar.' }}</p>
+                @if (errorSincronizacion()) { <p role="alert">{{ errorSincronizacion() }}</p> }
+                @if (!sincronizandoAdministracion() && faseParticipantes() !== 'decidiendo' && faseParticipantes() !== 'consultando') {
+                  <button type="button" class="secondary-button reconsulta-administracion" (click)="sincronizarAdministracion()">Actualizar administración</button>
+                }
+              }
+              @if (avisoCiclo()) { <p role="status" class="ciclo-ok">{{ avisoCiclo() }}</p> }
+              @if (ciclo(); as c) {
+                <section class="ciclo" aria-labelledby="titulo-ciclo" [attr.aria-busy]="guardando()">
+                  <h4 id="titulo-ciclo">{{ c.accion === 'iniciar' ? '¿Iniciar el partido?' : '¿Finalizar el partido?' }}</h4>
+                  @if (errorCiclo()) {
+                    <p role="alert">{{ errorCiclo() }}</p>
+                    <button type="button" class="secondary-button consultar-ciclo" (click)="salirCiclo()">Consultar estado actual</button>
+                  } @else {
+                    @if (c.accion === 'iniciar') {
+                      <p>Se cerrarán las inscripciones y se rechazarán automáticamente todas las solicitudes pendientes.</p>
+                    } @else {
+                      <p>El encuentro pasará al historial. Una vez finalizado, no podrás volver a iniciarlo.</p>
+                    }
+                    <label><input type="checkbox" [disabled]="guardando()" [(ngModel)]="c.confirmado" name="confirmarCiclo">
+                      Confirmo que quiero {{ c.accion }} este partido.</label>
+                    <div class="acciones">
+                      <button type="button" class="secondary-button volver-ciclo" [disabled]="guardando()" (click)="salirCiclo()">Volver</button>
+                      <button type="button" class="primary-button confirmar-ciclo" [disabled]="guardando() || !c.confirmado" (click)="confirmarCiclo()">
+                        {{ guardando() ? 'Guardando…' : c.accion === 'iniciar' ? 'Confirmar inicio' : 'Confirmar finalización' }}
+                      </button>
+                    </div>
+                  }
+                </section>
+              } @else if (accionDisponible(); as accion) {
+                <button type="button" class="primary-button abrir-ciclo" (click)="prepararCiclo(accion)">
+                  {{ accion === 'iniciar' ? 'Iniciar partido' : 'Finalizar partido' }}
+                </button>
+              }
+              @if (administracionLista() && d.puedeEditar && !borrador() && !cancelacion() && !ciclo()) { <button type="button" class="primary-button" (click)="iniciarEdicion()">Editar partido</button> }
+              @if (administracionLista() && d.puedeCancelar && !borrador() && !cancelacion() && !ciclo()) {
+                <button type="button" class="cancelar-button" (click)="iniciarCancelacion()">Cancelar partido</button>
+              }
+              @if (!borrador() && !cancelacion() && !ciclo() && !guardando()) {
+                <app-partido-participantes
+                  [partidoId]="d.partido.id"
+                  [organizadorId]="d.partido.organizadorId"
+                  [condiciones]="d.partido"
+                  [versionAdministracion]="d.version"
+                  [administracionPendiente]="!administracionLista()"
+                  (resumen)="recibirResumenParticipantes($event)"
+                  (actividad)="actividadParticipantes($event)"
+                ></app-partido-participantes>
+              }
+              @if (cancelacion(); as b) {
+                <form #cancelar="ngForm" (ngSubmit)="confirmarCancelacion(cancelar)" class="form-cancelacion">
+                  <h3>¿Cancelar este partido?</h3>
+                  <p>El encuentro quedará cancelado. Se conservarán los participantes y el historial. Esta acción no puede deshacerse desde esta pantalla.</p>
+                  <fieldset [disabled]="guardando() || bloqueoCancelacion()">
+                    <label>Motivo (opcional)<textarea name="motivo" [(ngModel)]="b.motivo" maxlength="500" rows="3"></textarea></label>
+                    <small>{{ b.motivo.length }}/500</small>
+                    <label class="confirmar"><input type="checkbox" name="confirmar" [(ngModel)]="b.confirmar" required> Confirmo que quiero cancelar este partido.</label>
+                  </fieldset>
+                  @if (errorCancelacion()) { <p class="app-alert error" role="alert">{{ errorCancelacion() }}</p> }
+                  <div class="acciones">
+                    <button type="button" class="secondary-button" [disabled]="guardando()" (click)="salirCancelacion()">{{ bloqueoCancelacion() ? 'Consultar estado actual' : 'Volver sin cancelar' }}</button>
+                    <button type="submit" class="cancelar-button" [disabled]="guardando() || bloqueoCancelacion() || !b.confirmar || cancelar.invalid">{{ guardando() ? 'Cancelando...' : 'Confirmar cancelación' }}</button>
+                  </div>
+                </form>
+              }
+              @if (borrador(); as b) {
+                <form #edicion="ngForm" (ngSubmit)="guardarEdicion(edicion)" class="form-edicion">
+                  <h3>Editar partido</h3><p>Versión {{ b.version }} · {{ d.partido.jugadoresAceptados }} jugadores aceptados.</p>
+                  <p>Los cambios de condiciones pueden estar restringidos si existen otros participantes o solicitudes.</p>
+                  @if (errorCiudades()) { <p role="alert">{{ errorCiudades() }}</p><button type="button" class="secondary-button" (click)="cargarCiudadesEdicion()">Reintentar ciudades</button> }
+                  <fieldset [disabled]="guardando() || conflicto()">
+                    <label>Título<input name="titulo" [(ngModel)]="b.titulo" required maxlength="120"></label>
+                    <label>Descripción<textarea name="descripcion" [(ngModel)]="b.descripcion" maxlength="2000" rows="3"></textarea></label>
+                    <label>Modalidad<select name="modalidad" [(ngModel)]="b.modalidad">@for (m of modalidades; track m) { <option [value]="m">Fútbol {{ m.split('_')[1] }}</option> }</select></label>
+                    <label>Ciudad<select name="ciudadId" [(ngModel)]="b.ciudadId" required [disabled]="cargandoCiudades()">@for (c of ciudades(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }</select></label>
+                    <label>Ubicación<input name="ubicacion" [(ngModel)]="b.ubicacion" required maxlength="255"></label>
+                    <label>Fecha<input type="date" name="fecha" [(ngModel)]="b.fecha" required></label>
+                    <label>Inicio<input type="time" name="horaInicio" [(ngModel)]="b.horaInicio" required></label>
+                    <label>Fin<input type="time" name="horaFin" [(ngModel)]="b.horaFin" required></label>
+                    <label>Cupos<input type="number" name="cuposTotales" [(ngModel)]="b.cuposTotales" min="2" max="22" step="1" required></label>
+                    <label>Precio por jugador (ARS)<input type="number" name="precioPorJugador" [(ngModel)]="b.precioPorJugador" min="0" max="9999999999.99" step="0.01"></label>
+                    <label>Inscripción<select name="tipoInscripcion" [(ngModel)]="b.tipoInscripcion"><option value="APROBACION">Con aprobación</option><option value="DIRECTA">Directa</option></select></label>
+                  </fieldset>
+                  @if (errorEdicion()) { <p class="app-alert error" role="alert">{{ errorEdicion() }}</p> }
+                  <div class="acciones">
+                    <button type="button" class="secondary-button" [disabled]="guardando()" (click)="salirEdicion()">Descartar cambios</button>
+                    @if (conflicto()) { <button type="button" class="secondary-button" (click)="recargarEdicion()">Descartar y consultar datos actuales</button> }
+                    <button type="submit" class="primary-button" [disabled]="guardando() || conflicto() || cargandoCiudades() || !!errorCiudades()">{{ guardando() ? 'Guardando...' : 'Guardar cambios' }}</button>
+                  </div>
+                </form>
+              }
+            }
+          </section>
+        }
+      </article>
+    }
+    </div>
+    @if (datos.totalPaginas > 1) { <nav class="acciones paginacion" aria-label="Paginación"><button class="secondary-button" type="button" [disabled]="datos.primera || !!borrador() || !!cancelacion() || !!ciclo() || guardando() || faseParticipantes() === 'decidiendo'" (click)="cambiarPagina(datos.pagina-1)">Anterior</button><span>Página {{ datos.pagina+1 }} de {{ datos.totalPaginas }}</span><button class="secondary-button" type="button" [disabled]="datos.ultima || !!borrador() || !!cancelacion() || !!ciclo() || guardando() || faseParticipantes() === 'decidiendo'" (click)="cambiarPagina(datos.pagina+1)">Siguiente</button></nav> }
+  }
+</section>
