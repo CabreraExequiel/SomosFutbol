@@ -1,0 +1,493 @@
+<section class="page-container partidos-page">
+
+  <header class="page-header">
+    <div>
+      <span class="page-eyebrow">
+        Comunidad deportiva
+      </span>
+
+      <h1 class="page-title">
+        Partidos abiertos
+      </h1>
+
+      <p class="page-subtitle">
+        Encontrá tu próximo encuentro, conocé jugadores
+        y compartí tu pasión por el fútbol.
+      </p>
+    </div>
+
+    <nav class="acciones-filtros" aria-label="Opciones de partidos">
+    <button
+      type="button"
+      class="secondary-button"
+      (click)="actualizar()"
+      [disabled]="cargando()"
+    >
+      Actualizar partidos
+    </button>
+    <a routerLink="/partidos/mis-partidos" class="secondary-button">Mis partidos</a> <a routerLink="/partidos/mis-inscripciones" class="secondary-button">Mis inscripciones</a> <a routerLink="/partidos/crear" class="primary-button">Crear partido</a>
+    </nav>
+  </header>
+
+  <section class="partidos-banner">
+    <div class="banner-texto">
+
+      <span class="banner-etiqueta">
+        TU PRÓXIMO PARTIDO
+      </span>
+
+      <h2>El fútbol se juega en equipo.</h2>
+
+      <p>
+        Explorá los próximos encuentros organizados
+        por nuestra comunidad.
+      </p>
+    </div>
+
+    <div class="banner-cancha" aria-hidden="true">
+      <div class="cancha-linea"></div>
+      <div class="cancha-circulo"></div>
+      <div class="cancha-area area-superior"></div>
+      <div class="cancha-area area-inferior"></div>
+      <span class="cancha-pelota">&#9917;</span>
+    </div>
+  </section>
+
+  <section
+    class="surface-card filtros-partidos"
+    aria-label="Filtros de partidos"
+  >
+
+    <div class="filtros-cabecera">
+
+      <div class="filtros-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 6h16M7 12h10M10 18h4"></path>
+          <circle cx="8" cy="6" r="1.5"></circle>
+          <circle cx="15" cy="12" r="1.5"></circle>
+        </svg>
+      </div>
+
+      <div>
+        <h2>Encontrá un partido</h2>
+        <p>Elegí dónde y cuándo querés jugar.</p>
+      </div>
+
+    </div>
+
+    <form
+      class="filtros-grid"
+      (ngSubmit)="buscar()"
+    >
+
+      <label>
+        <span>Ciudad</span>
+
+        <select
+          name="ciudad"
+          [(ngModel)]="ciudadSeleccionada"
+          [disabled]="cargandoCiudades()"
+        >
+
+          <option value="">
+            Todas las ciudades
+          </option>
+
+          @for (ciudad of ciudades(); track ciudad.id) {
+            <option [value]="ciudad.id">
+              {{ ciudad.nombre }}
+            </option>
+          }
+
+        </select>
+      </label>
+
+      <label>
+        <span>Modalidad</span>
+
+        <select
+          name="modalidad"
+          [(ngModel)]="modalidadSeleccionada"
+        >
+
+          <option value="">
+            Todas las modalidades
+          </option>
+
+          @for (modalidad of modalidades; track modalidad.valor) {
+            <option [value]="modalidad.valor">
+              {{ modalidad.etiqueta }}
+            </option>
+          }
+
+        </select>
+      </label>
+
+      <label>
+        <span>Fecha desde</span>
+
+        <input
+          type="date"
+          name="fechaDesde"
+          [(ngModel)]="fechaDesde"
+        />
+      </label>
+
+      <div class="acciones-filtros">
+
+        <button
+          type="submit"
+          class="primary-button"
+        >
+          Buscar partidos
+        </button>
+
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+
+      </div>
+
+    </form>
+
+    @if (errorCiudades()) {
+      <div class="app-alert error" role="alert">
+        {{ errorCiudades() }}
+
+        <button
+          type="button"
+          class="text-button"
+          (click)="cargarCiudades()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+  </section>
+
+  @if (cargando()) {
+
+    <div
+      class="estado-carga surface-card"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="spinner" aria-hidden="true"></span>
+      Buscando próximos partidos...
+    </div>
+
+  } @else if (error()) {
+
+    <div class="app-alert error" role="alert">
+
+      <p>{{ error() }}</p>
+
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="actualizar()"
+      >
+        Reintentar
+      </button>
+
+    </div>
+
+  } @else if (resultado(); as datos) {
+
+    <div
+      class="resultados-cabecera"
+      aria-live="polite"
+    >
+      <strong>
+        {{ datos.totalElementos }}
+        {{ datos.totalElementos === 1
+          ? 'partido encontrado'
+          : 'partidos encontrados' }}
+      </strong>
+
+      @if (tieneFiltros) {
+        <button
+          type="button"
+          class="text-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar filtros
+        </button>
+      }
+    </div>
+
+    @if (datos.contenido.length === 0) {
+
+      <div class="empty-state partidos-vacios">
+
+        <span
+          class="empty-state-icon"
+          aria-hidden="true"
+        >
+          &#9917;
+        </span>
+
+        <h2>
+          {{ tieneFiltros
+            ? 'No encontramos partidos con estos filtros'
+            : 'Todavía no hay partidos abiertos' }}
+        </h2>
+
+        <p>
+          {{ tieneFiltros
+            ? 'Probá otra ciudad, modalidad o fecha.'
+            : 'Los próximos encuentros organizados por la comunidad aparecerán acá.' }}
+        </p>
+
+        @if (tieneFiltros) {
+
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="limpiarFiltros()"
+          >
+            Ver todos los partidos
+          </button>
+
+        } @else {
+
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="actualizar()"
+          >
+            Actualizar listado
+          </button>
+
+        }
+
+      </div>
+
+    } @else {
+
+      <div class="partidos-grid">
+
+        @for (partido of datos.contenido; track partido.id) {
+
+          <article class="surface-card partido-card">
+
+            <div class="partido-cabecera">
+
+              <span class="modalidad-badge">
+                {{ etiquetaModalidad(partido.modalidad) }}
+              </span>
+
+              <span
+                class="estado-badge"
+                [class.completo]="!cuposInciertos().has(partido.id) && (completo(partido) || partido.estado !== 'ABIERTO')"
+              >
+                <span class="estado-punto"></span>
+
+                {{ cuposInciertos().has(partido.id) ? 'Por actualizar' : etiquetaEstadoPartido(partido) }}
+              </span>
+
+            </div>
+
+            <h2>{{ partido.titulo }}</h2>
+
+            <div class="partido-datos">
+
+              <div class="dato">
+
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                  <path d="M7 3v4M17 3v4M3 10h18"></path>
+                </svg>
+
+                <span>
+                  {{ partido.fecha | date:'EEEE d MMMM' }}
+                  <strong>
+                    {{ horario(partido.horaInicio) }}
+                    -
+                    {{ horario(partido.horaFin) }} hs
+                  </strong>
+                </span>
+
+              </div>
+
+              <div class="dato">
+
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"></path>
+                  <circle cx="12" cy="10" r="2.5"></circle>
+                </svg>
+
+                <span>
+                  {{ partido.ciudad }}
+                  @if (partido.provincia) {
+                    , {{ partido.provincia }}
+                  }
+
+                  <strong>{{ partido.ubicacion }}</strong>
+                </span>
+
+              </div>
+
+              <div class="dato">
+
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4"></circle>
+                  <path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path>
+                </svg>
+
+                <span>
+                  Organizado por
+                  <strong>
+                    {{ partido.organizadorNombre }}
+                  </strong>
+                </span>
+
+              </div>
+
+            </div>
+
+            @if (partido.descripcion) {
+              <p class="partido-descripcion">
+                {{ partido.descripcion }}
+              </p>
+            }
+
+            @if (cuposInciertos().has(partido.id)) {
+              <p class="partido-cupos" role="status">Cupos por actualizar. Consultá tu participación.</p>
+            } @else {
+            <div class="partido-cupos">
+
+              <div class="cupos-cabecera">
+                <strong>
+                  {{ partido.jugadoresAceptados }}
+                  /
+                  {{ partido.cuposTotales }} jugadores
+                </strong>
+
+                <span [class.sin-cupos]="completo(partido)">
+                  {{ partido.cuposDisponibles }}
+                  {{ partido.cuposDisponibles === 1
+                    ? 'cupo libre'
+                    : 'cupos libres' }}
+                </span>
+              </div>
+
+              <div
+                class="barra-cupos"
+                role="progressbar"
+                aria-label="Ocupación del partido"
+                [attr.aria-valuenow]="ocupacion(partido)"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div
+                  [style.width.%]="ocupacion(partido)"
+                  [class.barra-completa]="completo(partido)"
+                ></div>
+              </div>
+
+            </div>
+
+            }
+
+            <div class="partido-etiquetas">
+
+              <span>
+                {{ cuposInciertos().has(partido.id) ? 'Inscripción por actualizar' : partido.tipoInscripcion === 'DIRECTA'
+                  ? 'Inscripción directa'
+                  : 'Con aprobación' }}
+              </span>
+
+              @if (partido.vinculadoAReserva) {
+                <span>Con reserva vinculada</span>
+              }
+
+            </div>
+
+            <footer class="partido-pie">
+
+              <div class="partido-precio">
+
+                @if (partido.precioPorJugador === null) {
+
+                  <strong>A confirmar</strong>
+
+                } @else if (partido.precioPorJugador === 0) {
+
+                  <strong>Gratis</strong>
+
+                } @else {
+
+                  <strong>
+                    {{ partido.precioPorJugador
+                      | currency:'ARS':'symbol-narrow':'1.0-2' }}
+                  </strong>
+
+                }
+
+                <small>Por jugador</small>
+
+              </div>
+
+              <span class="partido-referencia">
+                Partido #{{ partido.id }}
+              </span>
+
+            </footer>
+
+            <app-partido-inscripcion
+              [partidoId]="partido.id"
+              (resumen)="actualizarResumen($event)"
+              (ocupacionIncierta)="marcarOcupacionIncierta($event)"
+            ></app-partido-inscripcion>
+
+          </article>
+
+        }
+
+      </div>
+
+    }
+
+    @if (datos.totalPaginas > 1 || datos.pagina > 0) {
+
+      <nav
+        class="partidos-paginacion"
+        aria-label="Paginación de partidos"
+      >
+
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="datos.primera"
+          (click)="cambiarPagina(datos.pagina - 1)"
+        >
+          Anterior
+        </button>
+
+        <span>
+          Página {{ datos.pagina + 1 }}
+          de {{ datos.totalPaginas || 1 }}
+        </span>
+
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="datos.ultima"
+          (click)="cambiarPagina(datos.pagina + 1)"
+        >
+          Siguiente
+        </button>
+
+      </nav>
+
+    }
+
+  }
+
+</section>

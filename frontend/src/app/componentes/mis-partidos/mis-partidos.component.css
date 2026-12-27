@@ -1,0 +1,43 @@
+ :host { display:block; min-width:0; }
+.acciones,.fila { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.fila { justify-content:space-between; }
+.banner { padding:24px; border-radius:18px; background:linear-gradient(125deg,#0f172a,#1e293b); color:white; margin-bottom:20px; }
+.banner span { color:#fdba74; font-size:.75rem; font-weight:800; letter-spacing:.1em; }
+.banner h2 { margin:10px 0; } .banner p { margin:0; color:#cbd5e1; }
+.mis-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.encuentro { display:flex; flex-direction:column; gap:12px; padding:22px; min-width:0; overflow-wrap:anywhere; }
+.encuentro h2 { color:var(--tinta); margin:0; font-size:1.2rem; }
+.encuentro p { color:var(--texto-suave); margin:0; line-height:1.5; font-size:.9rem; }
+.modalidad,.estado { padding:6px 9px; border-radius:8px; font-size:.75rem; font-weight:800; }
+.modalidad { color:var(--naranja-oscuro); background:var(--naranja-suave); }
+.estado { color:#166534; background:#f0fdf4; } .estado.cancelado { color:#991b1b; background:#fef2f2; } .estado.historico { color:#475569; background:#f1f5f9; }
+.encuentro .aviso { color:#92400e; font-weight:650; } .descripcion { white-space:pre-wrap; }
+.barra { height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; } .barra div { height:100%; background:#ea580c; }
+.pie,.detalle { border-top:1px solid var(--borde); padding-top:14px; } .detalle h3 { margin:0 0 8px; } .detalle p { margin:6px 0; }
+.carga { padding:30px; text-align:center; } .paginacion { justify-content:center; margin-top:24px; }
+@media(max-width:1100px) { .mis-grid { grid-template-columns:1fr; } }
+@media(max-width:640px) { .encuentro,.banner { padding:16px; } .acciones { width:100%; } }
+.form-edicion { display:grid; gap:12px; margin-top:16px; }
+.form-edicion fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.form-edicion label { display:grid; gap:6px; font-size:.85rem; font-weight:650; min-width:0; }
+.form-edicion label:nth-child(1),.form-edicion label:nth-child(2),.form-edicion label:nth-child(5) { grid-column:1/-1; }
+.form-edicion input,.form-edicion select,.form-edicion textarea { box-sizing:border-box; width:100%; min-width:0; border:1px solid var(--borde); border-radius:9px; padding:10px; font:inherit; background:white; color:var(--tinta); }
+@media(max-width:640px) { .form-edicion fieldset { grid-template-columns:1fr; } }
+.cancelar-button { border:1px solid #b91c1c; background:#fff; color:#991b1b; border-radius:9px; padding:10px 14px; font:inherit; font-weight:650; cursor:pointer; }
+.cancelar-button:disabled { opacity:.55; cursor:not-allowed; }
+.form-cancelacion { display:grid; gap:12px; margin-top:16px; padding:14px; border:1px solid #fecaca; border-radius:10px; }
+.form-cancelacion fieldset { display:grid; gap:10px; border:0; padding:0; margin:0; min-width:0; }
+.form-cancelacion label { display:grid; gap:6px; font-size:.85rem; }
+.form-cancelacion textarea { width:100%; box-sizing:border-box; border:1px solid var(--borde); border-radius:9px; padding:10px; font:inherit; resize:vertical; }
+.form-cancelacion .confirmar { display:flex; align-items:flex-start; gap:8px; }
+.form-cancelacion input { accent-color:#b91c1c; }
+.ciclo { display:grid; gap:12px; margin-top:12px; padding:16px; background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; }
+.ciclo h4 { margin:0; color:#7c2d12; font-size:1rem; }
+.ciclo label { display:flex; align-items:flex-start; gap:8px; font-size:.93rem; line-height:1.5; }
+.ciclo input { flex:none; width:18px; height:18px; margin:2px 0; accent-color:#c2410c; }
+.ciclo button { min-height:44px; max-width:100%; white-space:normal; }
+.ciclo button:disabled { opacity:.6; cursor:not-allowed; }
+.ciclo [role=alert] { color:#991b1b; }
+.detalle .ciclo-ok { background:#ecfdf5; color:#166534; padding:10px 12px; border-radius:8px; font-weight:600; }
+.abrir-ciclo { margin:8px 0; }
+@media(max-width:480px) { .ciclo button,.abrir-ciclo { width:100%; } .ciclo .acciones { flex-direction:column-reverse; } }

@@ -1,0 +1,90 @@
+<section class="page-container" aria-labelledby="mi-titulo">
+  <header class="page-header">
+    <div>
+      <span class="page-eyebrow">Comunidad deportiva</span>
+      <h1 class="page-title" id="mi-titulo">Mis inscripciones</h1>
+      <p class="page-subtitle">Tus solicitudes y los partidos en los que participás como jugador.</p>
+    </div>
+    <nav aria-label="Secciones de partidos">
+      <a class="secondary-button" routerLink="/partidos">Partidos abiertos</a>
+      <a class="secondary-button" routerLink="/partidos/mis-partidos">Mis partidos</a>
+    </nav>
+  </header>
+  @if (!conSesion()) {
+    <p class="app-alert" role="status">Volvé a iniciar sesión para ver tus inscripciones.</p>
+  } @else {
+    <div class="barra surface-card">
+      <div class="vistas" role="group" aria-label="Vista de inscripciones">
+        @for (v of vistas; track v.id) {
+          <button type="button" [attr.aria-pressed]="vista() === v.id" (click)="elegir(v.id)">{{ v.nombre }}</button>
+        }
+      </div>
+      <label>Estado
+        <select #filtro [value]="estado()" (change)="filtrar(filtro.value)">
+          <option value="">Todos los estados</option>
+          @for (e of opciones; track e) {
+            @if (vista() !== 'ACTIVAS' || e === 'PENDIENTE' || e === 'ACEPTADO') {
+              <option [value]="e">{{ estados[e] }}</option>
+            }
+          }
+        </select>
+      </label>
+      <button class="secondary-button" type="button" (click)="actualizar()" [disabled]="cargando()">Actualizar</button>
+    </div>
+    @if (cargando()) {
+      <p class="mensaje surface-card" role="status">Cargando tus inscripciones…</p>
+    } @else if (error()) {
+      <div class="app-alert error" role="alert">
+        <p>{{ error() }}</p><button type="button" class="secondary-button" (click)="actualizar()">Reintentar</button>
+      </div>
+    } @else if (resultado(); as datos) {
+      @if (!datos.contenido.length) {
+        <div class="mensaje surface-card" role="status">
+          @if (estado()) {
+            <h2>No hay inscripciones con ese estado</h2>
+            <button type="button" class="secondary-button" (click)="filtrar('')">Quitar filtro</button>
+          } @else {
+            <h2>{{ vista() === 'ACTIVAS' ? 'No tenés inscripciones activas' :
+              vista() === 'HISTORIAL' ? 'Tu historial está vacío' : 'Todavía no te inscribiste en un partido' }}</h2>
+            <a class="primary-button" routerLink="/partidos">Buscar partidos</a>
+          }
+        </div>
+      } @else {
+        <p class="total" role="status">{{ datos.totalElementos }} {{ datos.totalElementos === 1 ? 'inscripción' : 'inscripciones' }}
+          <span> · Página {{ datos.pagina + 1 }} de {{ datos.totalPaginas }}</span>
+        </p>
+        <div class="lista">
+          @for (f of datos.contenido; track f.partidoId) {
+            <article class="surface-card">
+              <div class="fila">
+                <span class="modalidad">Fútbol {{ f.modalidad.slice(7) }} · #{{ f.partidoId }}</span>
+                <span class="estado" [class.aceptado]="f.estado === 'ACEPTADO' && f.activa"
+                    [class.pendiente]="f.estado === 'PENDIENTE' && f.activa">
+                  <span class="sr-only">Tu inscripción </span>{{ estados[f.estado] }}
+                </span>
+              </div>
+              <h2>{{ f.titulo }}</h2>
+              <p class="fecha"><time [attr.datetime]="f.fecha">{{ fecha(f.fecha) }}</time>
+                · {{ f.horaInicio.slice(0,5) }}–{{ f.horaFin.slice(0,5) }} hs</p>
+              <p>{{ f.ciudad }}{{ f.provincia ? ', ' + f.provincia : '' }}</p>
+              @if (f.activa && f.ubicacion) { <p class="sede">{{ f.ubicacion }}</p> }
+              <p>Partido {{ partidos[f.estadoPartido].toLowerCase() }} · {{ f.tipoInscripcion === 'DIRECTA' ? 'Inscripción directa' : 'Con aprobación' }}</p>
+              @if (f.posicionPreferida; as posicion) { <p>{{ posiciones[posicion] }}</p> }
+              <footer class="fila">
+                <strong>{{ f.activa ? f.jugadoresAceptados + '/' + f.cuposTotales + ' jugadores' : 'Historial' }}</strong>
+                <span>{{ f.precioPorJugador ? pesos.format(f.precioPorJugador) + ' por jugador' : 'Gratis' }}</span>
+              </footer>
+            </article>
+          }
+        </div>
+        @if (datos.totalPaginas > 1) {
+          <nav class="paginas" aria-label="Páginas de inscripciones">
+            <button class="secondary-button" type="button" [disabled]="datos.primera" (click)="mover(-1)">Anterior</button>
+            <span>{{ datos.pagina + 1 }} / {{ datos.totalPaginas }}</span>
+            <button class="secondary-button" type="button" [disabled]="datos.ultima || datos.pagina >= 10000" (click)="mover(1)">Siguiente</button>
+          </nav>
+        }
+      }
+    }
+  }
+</section>

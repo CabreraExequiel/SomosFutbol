@@ -1,0 +1,28 @@
+<section class="page-container crear-page">
+  <header class="page-header"><div><span class="page-eyebrow">Comunidad deportiva</span><h1 class="page-title">Crear partido</h1><p class="page-subtitle">Organizá un encuentro e invitá a otros jugadores.</p></div><a routerLink="/partidos" class="secondary-button">Volver al listado</a></header>
+  <form #form="ngForm" (ngSubmit)="publicar(form)" class="surface-card crear-card">
+    <h2>Información del encuentro</h2>
+    <p class="intro">Partido independiente. La ubicación se ingresa manualmente. El precio es informativo, no se realiza ningún cobro.</p>
+    @if (errorCiudades()) { <div class="app-alert error" role="alert">{{ errorCiudades() }} <button type="button" class="secondary-button" (click)="cargarCiudades()" [disabled]="cargando() || guardando()">Reintentar</button></div> }
+    <fieldset [disabled]="guardando() || publicado()">
+      <div class="campos">
+        <label class="ancho"><span>Título del encuentro</span><input name="titulo" [(ngModel)]="titulo" required maxlength="120" placeholder="Fútbol 5 entre amigos" />@if (errores()['titulo']) { <small class="campo-error">{{ errores()['titulo'] }}</small> }</label>
+        <label class="ancho"><span>Descripción (opcional)</span><textarea name="descripcion" [(ngModel)]="descripcion" maxlength="2000" rows="4"></textarea>@if (errores()['descripcion']) { <small class="campo-error">{{ errores()['descripcion'] }}</small> }</label>
+        <label class="campo"><span>Modalidad</span><select name="modalidad" [(ngModel)]="modalidad" (ngModelChange)="cambiarModalidad()">@for (m of modalidades; track m) { <option [value]="m">Fútbol {{ m.split('_')[1] }}</option> }</select>@if (errores()['modalidad']) { <small class="campo-error">{{ errores()['modalidad'] }}</small> }</label>
+        <label class="campo"><span>Ciudad</span><select name="ciudadId" [(ngModel)]="ciudadId" required [disabled]="cargando()"><option [ngValue]="null">Seleccioná una ciudad</option>@for (c of ciudades(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}{{ c.provincia ? ", " + c.provincia : "" }}</option> }</select>@if (errores()['ciudadId']) { <small class="campo-error">{{ errores()['ciudadId'] }}</small> }</label>
+        <label class="ancho"><span>Ubicación del encuentro</span><input name="ubicacion" [(ngModel)]="ubicacion" required maxlength="255" placeholder="Nombre del complejo o dirección pública" />@if (errores()['ubicacion']) { <small class="campo-error">{{ errores()['ubicacion'] }}</small> }</label>
+        <label class="campo"><span>Fecha</span><input type="date" name="fecha" [(ngModel)]="fecha" [min]="hoy" required />@if (errores()['fecha']) { <small class="campo-error">{{ errores()['fecha'] }}</small> }</label>
+        <label class="campo"><span>Cupos totales</span><input type="number" name="cuposTotales" [(ngModel)]="cuposTotales" min="2" [max]="maxCupos" step="1" required /><small>Máximo {{ maxCupos }} jugadores</small>@if (errores()['cuposTotales']) { <small class="campo-error">{{ errores()['cuposTotales'] }}</small> }</label>
+        <label class="campo"><span>Hora de inicio</span><input type="time" name="horaInicio" [(ngModel)]="horaInicio" required />@if (errores()['horaInicio']) { <small class="campo-error">{{ errores()['horaInicio'] }}</small> }</label>
+        <label class="campo"><span>Hora de finalización</span><input type="time" name="horaFin" [(ngModel)]="horaFin" required />@if (errores()['horaFin']) { <small class="campo-error">{{ errores()['horaFin'] }}</small> }</label>
+        <label class="campo"><span>Precio por jugador (ARS, opcional)</span><input type="number" name="precioPorJugador" [(ngModel)]="precioPorJugador" min="0" max="9999999999.99" step="0.01" placeholder="A confirmar" /><small>0 = gratis; vacío = a confirmar</small>@if (errores()['precioPorJugador']) { <small class="campo-error">{{ errores()['precioPorJugador'] }}</small> }</label>
+        <label class="campo"><span>Tipo de inscripción</span><select name="tipoInscripcion" [(ngModel)]="tipoInscripcion"><option value="APROBACION">Con aprobación</option><option value="DIRECTA">Directa</option></select>@if (errores()['tipoInscripcion']) { <small class="campo-error">{{ errores()['tipoInscripcion'] }}</small> }</label>
+      </div>
+      <label class="participa"><input type="checkbox" name="organizadorParticipa" [(ngModel)]="organizadorParticipa" /> También voy a jugar este partido</label>
+      @if (organizadorParticipa) { <p class="intro">Tu participación ocupará uno de los cupos totales.</p> }
+    </fieldset>
+    @if (error()) { <div class="app-alert error" role="alert">{{ error() }}</div> }
+    @if (publicado()) { <p role="status">Partido publicado. Volvé al listado para verlo.</p> }
+    <div class="acciones"><a routerLink="/partidos" class="secondary-button">Cancelar</a><button type="submit" class="primary-button" [disabled]="guardando() || publicado() || cargando() || !ciudades().length">{{ guardando() ? 'Publicando...' : 'Publicar partido' }}</button></div>
+  </form>
+</section>
